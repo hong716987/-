@@ -169,6 +169,7 @@
     }
 
     .line-number-gutter {
+      position: static;
       width: 88px;
       flex-shrink: 0;
       background: #f1f5f9;
@@ -182,6 +183,7 @@
     }
 
     .gutter-line-block {
+      position: static;
       height: var(--editor-line-height);
       display: flex;
       align-items: center;
@@ -190,12 +192,14 @@
     }
 
     .gutter-page-slot {
+      position: static;
       width: 44px;
       flex-shrink: 0;
       text-align: center;
     }
 
     .gutter-page-label {
+      position: static;
       display: inline-block;
       font-size: 10px;
       font-weight: 700;
@@ -208,6 +212,7 @@
     }
 
     .gutter-row {
+      position: static;
       flex: 1;
       height: 20px;
       line-height: 20px;
@@ -513,14 +518,14 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（連續相同音自動換行並換格；僅同格有不同音時編號為黃色；頁數固定在編號左邊）
+          數字譜內容（編號欄固定不浮動；同格輸入相同數字視為無效並跳出提示視窗）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（連續同音自動換行並換格，同格超過 4 換下一格從 1 開始）"
+            placeholder="在這裡貼上或編輯任何數字譜（同一格輸入相同數字視為無效並跳出提示視窗）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -617,10 +622,10 @@
 
     let currentPreviewPage = 0;
     let lastActiveGridIndex = 0;
+    let lastValidScoreText = "";
+    let lastValidCaretPos = 0;
+    let isShowingDuplicateAlert = false;
 
-    /**
-     * 擷取單行內的音符 tokens（含座標與正規化標籤），用於偵測「連續相同音符」與「格子座標」
-     */
     function extractLineNoteTokens(lineText) {
       const normalized = lineText
         .replace(/̇/g, ".")
@@ -660,53 +665,83 @@
     }
 
     /**
-     * 若某行出現「連續相同的音符」（例如 3333333），自動拆分為多行並每次換到下一個 3x5 格子
+     * 檢查同一格內是否有重複輸入相同數字／音符：
+     * 1. 同一行內重複出現相同音符／數字（如 `11`、`33`）
+     * 2. 同一個 3x5 格子內不同行或同格多步重複出現相同音符／數字（如第 1 行 `1`，第 2 行又輸入 `1`）
      */
-    function expandConsecutiveSameNotesInText(rawText, caretPos) {
-      const lines = rawText.split(/\r?\n/);
-      const expandedLines = [];
-      let newCaret = caretPos;
-      let changed = false;
+    function findDuplicateInSameGrid(lines) {
+      const gridEntries = [];
+      let currentEntry = null;
+      let currentStep = 1;
 
-      let rawCursor = 0;
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        const lineStart = rawCursor;
-        const lineEnd = lineStart + line.length;
-
-        const tokens = extractLineNoteTokens(line);
-        const hasConsecutiveSame =
-          tokens.length > 1 &&
-          tokens.every((t) => t.keyLabel === tokens[0].keyLabel);
-
-        if (hasConsecutiveSame) {
-          const splitParts = tokens.map((t) => t.keyLabel);
-          expandedLines.push(...splitParts);
-          changed = true;
-
-          if (caretPos >= lineStart && caretPos <= lineEnd) {
-            const joinedStr = splitParts.join("\n");
-            newCaret = lineStart + joinedStr.length;
-          }
-        } else {
-          expandedLines.push(line);
-        }
-
-        rawCursor = lineEnd + 1;
+      function startNewGrid() {
+        const gridIndex = gridEntries.length;
+        const gridNumber = (gridIndex % PER_PAGE) + 1;
+        currentStep = 1;
+        currentEntry = {
+          gridIndex,
+          gridNumber,
+          gridMap: new Map(),
+          seenLabelsInGrid: new Set()
+        };
+        gridEntries.push(currentEntry);
       }
 
-      return {
-        changed,
-        text: expandedLines.join("\n"),
-        caret: newCaret
-      };
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const tokens = extractLineNoteTokens(lines[lineIdx]);
+        if (tokens.length === 0) continue;
+
+        // 檢查同一行內是否有相同數字／音符
+        const seenInLine = new Set();
+        for (const tk of tokens) {
+          if (seenInLine.has(tk.keyLabel)) {
+            return {
+              duplicateLabel: tk.keyLabel,
+              gridNumber: currentEntry ? currentEntry.gridNumber : 1
+            };
+          }
+          seenInLine.add(tk.keyLabel);
+        }
+
+        const coords = extractLineCoords(lines[lineIdx]);
+        if (!currentEntry) {
+          startNewGrid();
+        } else {
+          const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
+          if (isOccupied || currentStep > MAX_STEP) {
+            startNewGrid();
+          }
+        }
+
+        // 檢查同一個 3x5 格子內是否已有相同數字／音符
+        for (const tk of tokens) {
+          if (currentEntry.seenLabelsInGrid.has(tk.keyLabel)) {
+            return {
+              duplicateLabel: tk.keyLabel,
+              gridNumber: currentEntry.gridNumber
+            };
+          }
+        }
+
+        for (const tk of tokens) {
+          currentEntry.seenLabelsInGrid.add(tk.keyLabel);
+        }
+        for (const cellKey of coords) {
+          currentEntry.gridMap.set(cellKey, {
+            step: currentStep,
+            label: String(currentStep)
+          });
+        }
+        currentStep += 1;
+      }
+
+      return null;
     }
 
     /**
      * 解析譜面並回傳：
      * - grids: 每個 3x5 格子的 Map（換格就從 1 開始；同一格內數字最高為 4，超過就換下一格從 1 開始）
-     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge, forceNewGridForLine }
+     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
      * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
      * - lineTopOffsets: 每一行在編號欄中的 y 座標
      */
@@ -744,7 +779,6 @@
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-        const tokens = extractLineNoteTokens(lines[lineIdx]);
         const coords = extractLineCoords(lines[lineIdx]);
 
         if (coords.length === 0) {
@@ -757,10 +791,7 @@
           continue;
         }
 
-        const isSingleRepeatedNoteLine =
-          tokens.length > 1 && tokens.every((t) => t.keyLabel === tokens[0].keyLabel);
-
-        if (!currentEntry || isSingleRepeatedNoteLine) {
+        if (!currentEntry) {
           startNewGrid(lineIdx);
         } else {
           const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
@@ -777,13 +808,7 @@
           currentEntry.distinctNotes.add(cellKey);
         }
         currentEntry.lineIndices.push(lineIdx);
-
-        if (isSingleRepeatedNoteLine) {
-          // 單一重複音符獨立成格，下一行強制換格
-          currentStep = MAX_STEP + 1;
-        } else {
-          currentStep += 1;
-        }
+        currentStep += 1;
       }
 
       const lineGridMap = new Map();
@@ -1028,19 +1053,29 @@
 
     function handleScoreInput() {
       const ta = document.getElementById("scoreTextInput");
-      const caretBefore = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
-      const expanded = expandConsecutiveSameNotesInText(ta.value, caretBefore);
-
-      if (expanded.changed) {
-        const prevScrollTop = ta.scrollTop;
-        ta.value = expanded.text;
-        ta.setSelectionRange(expanded.caret, expanded.caret);
-        ta.scrollTop = prevScrollTop;
-      }
+      if (isShowingDuplicateAlert) return;
 
       const lines = ta.value.split(/\r?\n/);
-      const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
+      const duplicate = findDuplicateInSameGrid(lines);
 
+      if (duplicate) {
+        isShowingDuplicateAlert = true;
+        const prevScrollTop = ta.scrollTop;
+        ta.value = lastValidScoreText;
+        ta.setSelectionRange(lastValidCaretPos, lastValidCaretPos);
+        ta.scrollTop = prevScrollTop;
+        syncGutterScroll();
+
+        alert(`同一格（編號 ${duplicate.gridNumber}）內已存在數字／音符「${duplicate.duplicateLabel}」，重複輸入視為無效！`);
+        isShowingDuplicateAlert = false;
+        renderAll({ followActive: false });
+        return;
+      }
+
+      lastValidScoreText = ta.value;
+      lastValidCaretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
+
+      const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
       const activeGridIdx = getActiveGridIndex(ta, lineMeta);
       const activePageIdx = Math.floor(activeGridIdx / PER_PAGE);
       const prevPageIdx = Math.floor(lastActiveGridIndex / PER_PAGE);
@@ -1052,7 +1087,7 @@
         followActive: movedToNewPage,
         targetPage: activePageIdx,
         scrollToPreview: movedToNewPage,
-        scrollEditor: movedToNewPage,
+        scrollEditor: false,
         pageFirstLineIndices,
         lineTopOffsets
       });
@@ -1060,6 +1095,9 @@
 
     function syncPageToCaret() {
       const ta = document.getElementById("scoreTextInput");
+      if (!isShowingDuplicateAlert) {
+        lastValidCaretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
+      }
       const lines = ta.value.split(/\r?\n/);
       const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
@@ -1073,7 +1111,7 @@
         renderAll({
           followActive: false,
           scrollToPreview: false,
-          scrollEditor: true,
+          scrollEditor: false,
           pageFirstLineIndices,
           lineTopOffsets
         });
@@ -1161,6 +1199,8 @@
 
     function clearScore() {
       document.getElementById("scoreTextInput").value = "";
+      lastValidScoreText = "";
+      lastValidCaretPos = 0;
       currentPreviewPage = 0;
       lastActiveGridIndex = 0;
       showPagerError("");
