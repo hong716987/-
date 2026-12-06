@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇 3×5 方格譜網頁轉換器</title>
+  <title>光遇通用 3×5 方格譜轉換器</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -12,7 +12,6 @@
       --text-main: #1c2833;
       --text-muted: #5d6d7e;
       --accent: #1c3b47;
-      --accent-hover: #12272f;
       --grid-line: #2c3e50;
       --c1: #111111; /* 黑 = 1 */
       --c2: #d32f2f; /* 紅 = 2 */
@@ -68,7 +67,7 @@
       background: #ffffff;
       color: var(--text-main);
       font-weight: 600;
-      transition: background 0.15s ease, transform 0.08s ease;
+      transition: background 0.15s ease;
     }
 
     button:hover {
@@ -110,7 +109,7 @@
       margin: 18px auto;
       padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 420px 1fr;
+      grid-template-columns: 430px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -154,7 +153,7 @@
 
     textarea.score-input {
       width: 100%;
-      min-height: 150px;
+      min-height: 180px;
       resize: vertical;
       font-family: Consolas, "Courier New", monospace;
       font-size: 13px;
@@ -162,48 +161,6 @@
       padding: 10px;
       border: 1px solid var(--border-ui);
       border-radius: 6px;
-    }
-
-    .image-queue {
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 180px;
-      overflow-y: auto;
-    }
-
-    .queue-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: #f8fafc;
-      border: 1px solid var(--border-ui);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-
-    .queue-item .idx-badge {
-      background: var(--accent);
-      color: #fff;
-      border-radius: 4px;
-      padding: 2px 7px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .queue-item .file-name {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .queue-actions button {
-      padding: 3px 8px;
-      font-size: 12px;
     }
 
     .keypad-grid {
@@ -250,7 +207,6 @@
     .dot.c3 { background: var(--c3); }
     .dot.c4 { background: var(--c4); }
 
-    /* A4 6x6 預覽分頁 */
     .preview-container {
       display: flex;
       flex-direction: column;
@@ -329,7 +285,6 @@
       padding-top: 6px;
     }
 
-    /* 開發者登入與改碼 Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -416,7 +371,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇 3×5 方格譜轉換器（6×6 自動分頁）</h1>
+    <h1>光遇通用 3×5 方格譜轉換器（6×6 自動分頁）</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll()">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -427,27 +382,24 @@
 
   <main class="workspace">
     <section class="panel input-panel">
-      <h2>編譜設定與依序匯入</h2>
+      <h2>通用數字譜輸入</h2>
 
       <div class="field-row">
         <label for="songTitleInput">歌名（僅顯示於第 1 頁正上方）</label>
-        <input id="songTitleInput" type="text" value="死別" oninput="renderAll()" />
-      </div>
-
-      <div class="field-row">
-        <label>依圖片順序匯入譜面（完全照選擇/排列順序編譜）</label>
-        <div class="toolbar-group">
-          <input id="imageFileInput" type="file" accept="image/*" multiple onchange="handleImagesSelected(event)" />
-          <button onclick="appendImagesInOrder()">依序串接至譜面</button>
-        </div>
-        <div id="imageQueue" class="image-queue"></div>
+        <input id="songTitleInput" type="text" value="" placeholder="輸入歌名（可留白）" oninput="renderAll()" />
       </div>
 
       <div class="field-row">
         <label for="scoreTextInput">
-          譜面輸入（空白分隔方格；逗號 , 分隔同格內依序按鍵 1~4；每格僅顯示單一數字）
+          貼上任意數字譜（空白/換行分隔音符；+ 代表同時和弦；同格未占用依序填 1→2→3→4，若被占用或滿 4 換下一個 3×5 方格）
         </label>
-        <textarea id="scoreTextInput" class="score-input" oninput="renderAll()">3. 2. 1.,5. 6.,5.,3.,2. 2.,3.,2.,1.,2. 3.,1.,7,5 1.,3.,1,5 4.,3.,2.,1. 2.,3.,2.,1.,7</textarea>
+        <textarea id="scoreTextInput" class="score-input" placeholder="在這裡貼上任何數字譜，例如：1 2 3 5 6 5 3 2..." oninput="renderAll()"></textarea>
+      </div>
+
+      <div class="field-row">
+        <div class="toolbar-group">
+          <button onclick="clearScore()">清空譜面</button>
+        </div>
       </div>
 
       <div class="field-row">
@@ -466,7 +418,6 @@
     <section class="preview-container" id="previewContainer"></section>
   </main>
 
-  <!-- 開發者登入與完整程式碼修改視窗 -->
   <div class="modal-backdrop" id="devModal">
     <div class="modal-box">
       <div class="modal-header">
@@ -523,8 +474,6 @@
     };
 
     const MAX_STEP = 4;
-
-    let orderedImageFiles = [];
     let isDevAuthenticated = false;
 
     const DEV_AUTH = {
@@ -532,57 +481,100 @@
       pass: "AsA98716"
     };
 
-    function normalizeNote(rawNote) {
-      return rawNote
-        .trim()
+    /**
+     * 將常見高音點／符號標準化，並拆解連寫的數字譜音符
+     * 支援：
+     * - 空白、換行、逗號、斜線、小節線 | 分隔
+     * - 同拍和弦以 + 連接（如 1+3+5 或 1.+1+3）
+     * - 連寫單音如 321 或 6.5.3.2. 也會自動拆分為獨立音符
+     */
+    function tokenizeUniversalScore(rawText) {
+      const normalized = rawText
         .replace(/̇/g, ".")
         .replace(/'/g, ".")
-        .replace(/I/g, "i");
-    }
+        .replace(/I/g, "i")
+        .replace(/\|+/g, " ")
+        .replace(/\(\d+\)/g, " ");
 
-    /**
-     * 解析譜面文字：
-     * 每個空白區塊代表一個 3x5 方格。
-     * 每個格子僅放單一數字（1~4），顏色嚴格對應：黑=1、紅=2、藍=3、紫=4。
-     */
-    function parseScoreToGrids(rawText) {
-      const tokens = rawText
-        .replace(/\r?\n/g, " ")
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean);
+      const roughTokens = normalized.split(/[\s,\/]+/).filter(Boolean);
+      const expandedTokens = [];
 
-      const grids = [];
+      for (const item of roughTokens) {
+        const cleaned = item.replace(/^\(|\)$/g, "");
+        if (!cleaned) continue;
 
-      for (const token of tokens) {
-        if (token === "|" || token === "||" || /^\(\d+\)$/.test(token)) {
+        // 若含 +，視為同一拍和弦群組
+        if (cleaned.includes("+")) {
+          expandedTokens.push(cleaned);
           continue;
         }
 
-        const cleaned = token.replace(/^\(|\)$/g, "");
-        const stepParts = cleaned.split(/[,/]/);
-        const gridMap = new Map(); // key: "r,c" -> { step: 1..4 }
-
-        stepParts.forEach((part, idx) => {
-          const stepNum = idx + 1;
-          if (stepNum > MAX_STEP) return;
-
-          const notes = part.split("+");
-          for (const n of notes) {
-            const norm = normalizeNote(n);
-            const coord = KEY_COORD_MAP[norm];
-            if (!coord) continue;
-
-            const cellKey = `${coord[0]},${coord[1]}`;
-            if (!gridMap.has(cellKey)) {
-              gridMap.set(cellKey, { step: stepNum });
-            }
-          }
-        });
-
-        if (gridMap.size > 0) {
-          grids.push(gridMap);
+        // 若是單一合法按鍵（如 "1", "2.", "1..", "i", "i."），直接保留
+        if (KEY_COORD_MAP[cleaned]) {
+          expandedTokens.push(cleaned);
+          continue;
         }
+
+        // 否則將連寫字串拆成個別音符（含其後的點 '.'）
+        const matchedNotes = cleaned.match(/(?:[1-7iI]\.{0,2})/g);
+        if (matchedNotes && matchedNotes.length > 0) {
+          for (const mn of matchedNotes) {
+            expandedTokens.push(mn.replace(/I/g, "i"));
+          }
+        }
+      }
+
+      return expandedTokens;
+    }
+
+    /**
+     * 通用轉換核心：
+     * 1. 每個 3x5 小格最多只放一個數字（1=黑, 2=紅, 3=藍, 4=紫）。
+     * 2. 依序將音符（或同拍和弦）放入目前 3x5 方格：
+     *    - 若對應格位「未占用」且目前順序 <= 4，填入目前 step（1→2→3→4），step + 1。
+     *    - 若對應格位「已被占用」或目前順序已超過 4，換到「下一個 3x5 方格」並從 step = 1（黑）重新放入該音符。
+     */
+    function parseScoreToGrids(rawText) {
+      const tokens = tokenizeUniversalScore(rawText);
+      const grids = [];
+      let currentGrid = new Map(); // key: "r,c" -> { step: 1..4 }
+      let currentStep = 1;
+
+      for (const token of tokens) {
+        const noteParts = token.split("+").map((s) => s.trim()).filter(Boolean);
+        const coords = [];
+        const seenInToken = new Set();
+
+        for (const n of noteParts) {
+          const coord = KEY_COORD_MAP[n];
+          if (!coord) continue;
+          const key = `${coord[0]},${coord[1]}`;
+          if (!seenInToken.has(key)) {
+            seenInToken.add(key);
+            coords.push(key);
+          }
+        }
+
+        if (coords.length === 0) continue;
+
+        const isOccupied = coords.some((cellKey) => currentGrid.has(cellKey));
+
+        if (isOccupied || currentStep > MAX_STEP) {
+          if (currentGrid.size > 0) {
+            grids.push(currentGrid);
+          }
+          currentGrid = new Map();
+          currentStep = 1;
+        }
+
+        for (const cellKey of coords) {
+          currentGrid.set(cellKey, { step: currentStep });
+        }
+        currentStep += 1;
+      }
+
+      if (currentGrid.size > 0) {
+        grids.push(currentGrid);
       }
 
       return grids;
@@ -653,9 +645,11 @@
       }
     }
 
-    /**
-     * 將每頁 6x6 繪製到高解析度 Canvas 並輸出為標準多頁 A4 PDF 檔案
-     */
+    function clearScore() {
+      document.getElementById("scoreTextInput").value = "";
+      renderAll();
+    }
+
     async function exportPagesAsPdf() {
       const title = document.getElementById("songTitleInput").value.trim() || "光遇方格譜";
       const rawText = document.getElementById("scoreTextInput").value;
@@ -664,7 +658,6 @@
       const perPage = 36;
       const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
 
-      // A4 比例 (1240 x 1754 px @ 150 DPI)
       const canvasW = 1240;
       const canvasH = 1754;
       const jpegPages = [];
@@ -678,7 +671,6 @@
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvasW, canvasH);
 
-        // 第一頁正上方置中歌名
         if (pageIdx === 0 && title) {
           ctx.fillStyle = "#1c3b47";
           ctx.font = "bold 40px 'Microsoft JhengHei', 'PingFang TC', sans-serif";
@@ -710,7 +702,6 @@
           const cellH = boxH / 3;
           const gridMap = i < pageItems.length ? pageItems[i] : new Map();
 
-          // 填色單格單碼數字
           ctx.font = "bold 20px Arial, sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -729,7 +720,6 @@
             }
           }
 
-          // 繪製 3x5 網格線
           ctx.strokeStyle = "#2c3e50";
           ctx.lineWidth = 1.6;
           ctx.strokeRect(x0, y0, boxW, boxH);
@@ -749,7 +739,6 @@
           }
         }
 
-        // 每頁正下方置中頁碼
         ctx.fillStyle = "#555555";
         ctx.font = "22px Arial, sans-serif";
         ctx.textAlign = "center";
@@ -775,9 +764,6 @@
       URL.revokeObjectURL(url);
     }
 
-    /**
-     * 純前端組裝多頁 JPEG 為 A4 PDF (595.28 x 841.89 pt)
-     */
     function buildMultiPagePdfBlob(pages) {
       const encoder = new TextEncoder();
       const parts = [];
@@ -795,9 +781,6 @@
       };
 
       const pageCount = pages.length;
-      // 物件編號配置：
-      // 1: Catalog, 2: Pages
-      // 每頁佔 3 個物件：pageObj, imgObj, contentObj
       const catalogId = 1;
       const pagesId = 2;
       const pageObjIds = [];
@@ -868,98 +851,6 @@
       );
 
       return new Blob(parts, { type: "application/pdf" });
-    }
-
-    function handleImagesSelected(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      orderedImageFiles = orderedImageFiles.concat(files);
-      renderImageQueue();
-      event.target.value = "";
-    }
-
-    function moveImage(index, delta) {
-      const target = index + delta;
-      if (target < 0 || target >= orderedImageFiles.length) return;
-      const temp = orderedImageFiles[index];
-      orderedImageFiles[index] = orderedImageFiles[target];
-      orderedImageFiles[target] = temp;
-      renderImageQueue();
-    }
-
-    function removeImage(index) {
-      orderedImageFiles.splice(index, 1);
-      renderImageQueue();
-    }
-
-    function renderImageQueue() {
-      const queueEl = document.getElementById("imageQueue");
-      queueEl.innerHTML = "";
-
-      orderedImageFiles.forEach((file, idx) => {
-        const row = document.createElement("div");
-        row.className = "queue-item";
-        row.innerHTML = `
-          <span class="idx-badge">#${idx + 1}</span>
-          <span class="file-name" title="${file.name}">${file.name}</span>
-          <div class="queue-actions">
-            <button onclick="moveImage(${idx}, -1)">↑</button>
-            <button onclick="moveImage(${idx}, 1)">↓</button>
-            <button onclick="removeImage(${idx})">移除</button>
-          </div>
-        `;
-        queueEl.appendChild(row);
-      });
-    }
-
-    async function appendImagesInOrder() {
-      if (!orderedImageFiles.length) {
-        alert("請先選擇至少一張圖片。");
-        return;
-      }
-
-      const textarea = document.getElementById("scoreTextInput");
-      const currentVal = textarea.value.trim();
-      const generatedChunks = [];
-
-      for (let i = 0; i < orderedImageFiles.length; i++) {
-        const file = orderedImageFiles[i];
-        const measureCount = await estimateMeasuresByImageOrder(file);
-        const placeholderMeasures = Array.from({ length: measureCount }, (_, mIdx) => {
-          const baseKey = KEY_LABELS[(i + mIdx) % KEY_LABELS.length];
-          return `${baseKey},2.,3.,4.`;
-        });
-        generatedChunks.push(placeholderMeasures.join(" "));
-      }
-
-      textarea.value = [currentVal, ...generatedChunks].filter(Boolean).join(" ");
-      renderAll();
-    }
-
-    function estimateMeasuresByImageOrder(file) {
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            canvas.width = 64;
-            canvas.height = 64;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, 64, 64);
-            const data = ctx.getImageData(0, 0, 64, 64).data;
-            let sum = 0;
-            for (let p = 0; p < data.length; p += 4) {
-              sum += (data[p] + data[p + 1] + data[p + 2]) / 3;
-            }
-            const avg = sum / (64 * 64);
-            const measures = Math.max(4, Math.min(16, Math.round(avg / 22)));
-            resolve(measures);
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
     }
 
     function buildKeypad() {
@@ -1040,7 +931,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "sky_grid_converter_web.html";
+      a.download = "sky_universal_grid_converter.html";
       a.click();
       URL.revokeObjectURL(url);
     }
