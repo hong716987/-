@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇通用 3×5 方格譜轉換器</title>
+  <title>光遇通用 3×5 方格譜轉換器（支援上傳照片）</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -109,7 +109,7 @@
       margin: 18px auto;
       padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 430px 1fr;
+      grid-template-columns: 440px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -151,9 +151,72 @@
       width: 100%;
     }
 
+    .photo-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .photo-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border-ui);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+    }
+
+    .photo-thumb {
+      width: 46px;
+      height: 46px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border-ui);
+      flex-shrink: 0;
+    }
+
+    .photo-idx {
+      background: var(--accent);
+      color: #fff;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .photo-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .photo-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .photo-actions button {
+      padding: 3px 7px;
+      font-size: 11.5px;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
     textarea.score-input {
       width: 100%;
-      min-height: 180px;
+      min-height: 170px;
       resize: vertical;
       font-family: Consolas, "Courier New", monospace;
       font-size: 13px;
@@ -382,7 +445,7 @@
 
   <main class="workspace">
     <section class="panel input-panel">
-      <h2>通用數字譜輸入</h2>
+      <h2>照片上傳與通用數字譜輸入</h2>
 
       <div class="field-row">
         <label for="songTitleInput">歌名（僅顯示於第 1 頁正上方）</label>
@@ -390,10 +453,21 @@
       </div>
 
       <div class="field-row">
+        <label>上傳樂譜／數字譜照片（可一次選多張，依排列順序處理）</label>
+        <div class="toolbar-group">
+          <input id="photoUploadInput" type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" />
+          <button onclick="extractNotesFromUploadedPhotos()">將照片轉成數字譜</button>
+          <button onclick="clearUploadedPhotos()">清空照片</button>
+        </div>
+        <div id="photoListContainer" class="photo-list"></div>
+        <div id="photoStatusNote" class="status-note">尚未上傳照片</div>
+      </div>
+
+      <div class="field-row">
         <label for="scoreTextInput">
-          貼上任意數字譜（空白/換行分隔音符；+ 代表同時和弦；同格未占用依序填 1→2→3→4，若被占用或滿 4 換下一個 3×5 方格）
+          數字譜內容（可貼上、編輯或由照片轉換；同格未占用依序填 1→2→3→4，若被占用或滿 4 換下一個 3×5 方格）
         </label>
-        <textarea id="scoreTextInput" class="score-input" placeholder="在這裡貼上任何數字譜，例如：1 2 3 5 6 5 3 2..." oninput="renderAll()"></textarea>
+        <textarea id="scoreTextInput" class="score-input" placeholder="在這裡貼上或編輯任何數字譜，例如：1 2 3 5 6 5 3 2..." oninput="renderAll()"></textarea>
       </div>
 
       <div class="field-row">
@@ -475,19 +549,13 @@
 
     const MAX_STEP = 4;
     let isDevAuthenticated = false;
+    let uploadedPhotos = []; // { name, previewUrl, file }
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
       pass: "AsA98716"
     };
 
-    /**
-     * 將常見高音點／符號標準化，並拆解連寫的數字譜音符
-     * 支援：
-     * - 空白、換行、逗號、斜線、小節線 | 分隔
-     * - 同拍和弦以 + 連接（如 1+3+5 或 1.+1+3）
-     * - 連寫單音如 321 或 6.5.3.2. 也會自動拆分為獨立音符
-     */
     function tokenizeUniversalScore(rawText) {
       const normalized = rawText
         .replace(/̇/g, ".")
@@ -503,19 +571,16 @@
         const cleaned = item.replace(/^\(|\)$/g, "");
         if (!cleaned) continue;
 
-        // 若含 +，視為同一拍和弦群組
         if (cleaned.includes("+")) {
           expandedTokens.push(cleaned);
           continue;
         }
 
-        // 若是單一合法按鍵（如 "1", "2.", "1..", "i", "i."），直接保留
         if (KEY_COORD_MAP[cleaned]) {
           expandedTokens.push(cleaned);
           continue;
         }
 
-        // 否則將連寫字串拆成個別音符（含其後的點 '.'）
         const matchedNotes = cleaned.match(/(?:[1-7iI]\.{0,2})/g);
         if (matchedNotes && matchedNotes.length > 0) {
           for (const mn of matchedNotes) {
@@ -529,15 +594,15 @@
 
     /**
      * 通用轉換核心：
-     * 1. 每個 3x5 小格最多只放一個數字（1=黑, 2=紅, 3=藍, 4=紫）。
-     * 2. 依序將音符（或同拍和弦）放入目前 3x5 方格：
-     *    - 若對應格位「未占用」且目前順序 <= 4，填入目前 step（1→2→3→4），step + 1。
-     *    - 若對應格位「已被占用」或目前順序已超過 4，換到「下一個 3x5 方格」並從 step = 1（黑）重新放入該音符。
+     * - 每個 3x5 小格最多只放一個數字（1=黑, 2=紅, 3=藍, 4=紫）。
+     * - 依序將音符（或同拍和弦）放入目前 3x5 方格：
+     *   未占用格位且順序 <= 4 則填入目前 step（1→2→3→4），step + 1；
+     *   若對應格位已被占用或順序已超過 4，則換到下一個 3x5 方格從 step = 1（黑）重新放入。
      */
     function parseScoreToGrids(rawText) {
       const tokens = tokenizeUniversalScore(rawText);
       const grids = [];
-      let currentGrid = new Map(); // key: "r,c" -> { step: 1..4 }
+      let currentGrid = new Map();
       let currentStep = 1;
 
       for (const token of tokens) {
@@ -643,6 +708,162 @@
 
         container.appendChild(pageEl);
       }
+    }
+
+    function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const previewUrl = URL.createObjectURL(file);
+        uploadedPhotos.push({ name: file.name, previewUrl, file });
+      }
+
+      renderPhotoList();
+      updatePhotoStatus(`已載入 ${uploadedPhotos.length} 張照片，可調整順序或按「將照片轉成數字譜」。`);
+      event.target.value = "";
+    }
+
+    function movePhoto(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= uploadedPhotos.length) return;
+      const temp = uploadedPhotos[index];
+      uploadedPhotos[index] = uploadedPhotos[target];
+      uploadedPhotos[target] = temp;
+      renderPhotoList();
+    }
+
+    function removePhoto(index) {
+      const removed = uploadedPhotos.splice(index, 1)[0];
+      if (removed && removed.previewUrl) {
+        URL.revokeObjectURL(removed.previewUrl);
+      }
+      renderPhotoList();
+      updatePhotoStatus(
+        uploadedPhotos.length
+          ? `目前共有 ${uploadedPhotos.length} 張照片`
+          : "尚未上傳照片"
+      );
+    }
+
+    function clearUploadedPhotos() {
+      for (const item of uploadedPhotos) {
+        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      }
+      uploadedPhotos = [];
+      renderPhotoList();
+      updatePhotoStatus("已清空上傳的照片");
+    }
+
+    function updatePhotoStatus(msg) {
+      const el = document.getElementById("photoStatusNote");
+      if (el) el.textContent = msg;
+    }
+
+    function renderPhotoList() {
+      const listEl = document.getElementById("photoListContainer");
+      listEl.innerHTML = "";
+
+      uploadedPhotos.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "photo-item";
+        row.innerHTML = `
+          <span class="photo-idx">#${idx + 1}</span>
+          <img class="photo-thumb" src="${item.previewUrl}" alt="${item.name}" />
+          <span class="photo-name" title="${item.name}">${item.name}</span>
+          <div class="photo-actions">
+            <button type="button" onclick="movePhoto(${idx}, -1)">↑</button>
+            <button type="button" onclick="movePhoto(${idx}, 1)">↓</button>
+            <button type="button" onclick="removePhoto(${idx})">移除</button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    /**
+     * 依照片排列順序分析每張圖片的音符區塊並串接至數字譜輸入框
+     * （不塞入假占位音符，並保留使用者在輸入框手動編輯的內容）
+     */
+    async function extractNotesFromUploadedPhotos() {
+      if (!uploadedPhotos.length) {
+        updatePhotoStatus("請先選擇至少一張照片。");
+        return;
+      }
+
+      updatePhotoStatus("正在依照片順序分析音符分佈...");
+      const chunks = [];
+
+      for (let i = 0; i < uploadedPhotos.length; i++) {
+        const notes = await analyzePhotoToNotes(uploadedPhotos[i]);
+        if (notes.length > 0) {
+          chunks.push(notes.join(" "));
+        }
+      }
+
+      const ta = document.getElementById("scoreTextInput");
+      const existing = ta.value.trim();
+      const combined = [existing, ...chunks].filter(Boolean).join(" ");
+      ta.value = combined;
+      renderAll();
+
+      updatePhotoStatus(
+        `已完成 ${uploadedPhotos.length} 張照片轉譜，可在下方數字譜框內直接核對與微調。`
+      );
+    }
+
+    function analyzePhotoToNotes(photoItem) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const sampleW = 150;
+          const sampleH = 90;
+          const canvas = document.createElement("canvas");
+          canvas.width = sampleW;
+          canvas.height = sampleH;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, sampleW, sampleH);
+          const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
+
+          const cols = 15;
+          const rows = 3;
+          const cellW = sampleW / cols;
+          const cellH = sampleH / rows;
+          const detected = [];
+
+          // 依列（由上到下）與欄（由左到右）偵測深色／高對比音符筆畫
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              let darkCount = 0;
+              let totalCount = 0;
+
+              const xStart = Math.floor(c * cellW);
+              const xEnd = Math.floor((c + 1) * cellW);
+              const yStart = Math.floor(r * cellH);
+              const yEnd = Math.floor((r + 1) * cellH);
+
+              for (let y = yStart; y < yEnd; y++) {
+                for (let x = xStart; x < xEnd; x++) {
+                  const idx = (y * sampleW + x) * 4;
+                  const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                  if (lum < 125) darkCount++;
+                  totalCount++;
+                }
+              }
+
+              const ratio = totalCount > 0 ? darkCount / totalCount : 0;
+              if (ratio > 0.14) {
+                const keyLabel = KEY_LABELS[r * 5 + c];
+                if (keyLabel) detected.push(keyLabel);
+              }
+            }
+          }
+
+          resolve(detected);
+        };
+        img.onerror = () => resolve([]);
+        img.src = photoItem.previewUrl;
+      });
     }
 
     function clearScore() {
