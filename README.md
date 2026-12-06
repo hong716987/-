@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜</title>
+  <title>光遇製譜 v2</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -170,7 +170,7 @@
 
     .line-number-gutter {
       position: static;
-      width: 88px;
+      width: 92px;
       flex-shrink: 0;
       background: #f1f5f9;
       border-right: 1px solid var(--border-ui);
@@ -193,7 +193,7 @@
 
     .gutter-page-slot {
       position: static;
-      width: 44px;
+      width: 46px;
       flex-shrink: 0;
       text-align: center;
     }
@@ -498,7 +498,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜</h1>
+    <h1>光遇製譜 v2</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -525,7 +525,7 @@
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（同一格輸入相同數字視為無效並跳出提示視窗）"
+            placeholder="在這裡貼上或編輯任何數字譜（同格超過 4 換下一格從 1 開始；同格輸入相同數字視為無效）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -573,6 +573,19 @@
       <div class="preview-container" id="previewContainer"></div>
     </section>
   </main>
+
+  <div class="modal-backdrop" id="noticeModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>輸入提示</h3>
+        <button type="button" onclick="closeNoticeModal()">確定</button>
+      </div>
+      <p id="noticeModalMessage" style="margin: 0 0 16px; font-size: 14px; line-height: 1.6;"></p>
+      <div style="text-align: right;">
+        <button type="button" class="primary" onclick="closeNoticeModal()">我知道了</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-backdrop" id="devModal">
     <div class="modal-box">
@@ -624,7 +637,27 @@
     let lastActiveGridIndex = 0;
     let lastValidScoreText = "";
     let lastValidCaretPos = 0;
-    let isShowingDuplicateAlert = false;
+
+    function openNoticeModal(message) {
+      const msgEl = document.getElementById("noticeModalMessage");
+      const modalEl = document.getElementById("noticeModal");
+      if (msgEl && modalEl) {
+        msgEl.textContent = message;
+        modalEl.classList.add("open");
+      }
+    }
+
+    function closeNoticeModal() {
+      const modalEl = document.getElementById("noticeModal");
+      if (modalEl) {
+        modalEl.classList.remove("open");
+      }
+      const ta = document.getElementById("scoreTextInput");
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(lastValidCaretPos, lastValidCaretPos);
+      }
+    }
 
     function extractLineNoteTokens(lineText) {
       const normalized = lineText
@@ -665,9 +698,7 @@
     }
 
     /**
-     * 檢查同一格內是否有重複輸入相同數字／音符：
-     * 1. 同一行內重複出現相同音符／數字（如 `11`、`33`）
-     * 2. 同一個 3x5 格子內不同行或同格多步重複出現相同音符／數字（如第 1 行 `1`，第 2 行又輸入 `1`）
+     * 檢查同一格內是否有重複輸入相同音符／數字
      */
     function findDuplicateInSameGrid(lines) {
       const gridEntries = [];
@@ -691,7 +722,6 @@
         const tokens = extractLineNoteTokens(lines[lineIdx]);
         if (tokens.length === 0) continue;
 
-        // 檢查同一行內是否有相同數字／音符
         const seenInLine = new Set();
         for (const tk of tokens) {
           if (seenInLine.has(tk.keyLabel)) {
@@ -713,7 +743,6 @@
           }
         }
 
-        // 檢查同一個 3x5 格子內是否已有相同數字／音符
         for (const tk of tokens) {
           if (currentEntry.seenLabelsInGrid.has(tk.keyLabel)) {
             return {
@@ -1053,22 +1082,20 @@
 
     function handleScoreInput() {
       const ta = document.getElementById("scoreTextInput");
-      if (isShowingDuplicateAlert) return;
-
       const lines = ta.value.split(/\r?\n/);
       const duplicate = findDuplicateInSameGrid(lines);
 
       if (duplicate) {
-        isShowingDuplicateAlert = true;
         const prevScrollTop = ta.scrollTop;
         ta.value = lastValidScoreText;
         ta.setSelectionRange(lastValidCaretPos, lastValidCaretPos);
         ta.scrollTop = prevScrollTop;
         syncGutterScroll();
 
-        alert(`同一格（編號 ${duplicate.gridNumber}）內已存在數字／音符「${duplicate.duplicateLabel}」，重複輸入視為無效！`);
-        isShowingDuplicateAlert = false;
         renderAll({ followActive: false });
+        openNoticeModal(
+          `同一格（編號 ${duplicate.gridNumber}）內已存在數字／音符「${duplicate.duplicateLabel}」，同一格輸入相同數字視為無效！`
+        );
         return;
       }
 
@@ -1095,9 +1122,8 @@
 
     function syncPageToCaret() {
       const ta = document.getElementById("scoreTextInput");
-      if (!isShowingDuplicateAlert) {
-        lastValidCaretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
-      }
+      lastValidCaretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
+
       const lines = ta.value.split(/\r?\n/);
       const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
