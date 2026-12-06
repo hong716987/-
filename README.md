@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v12</title>
+  <title>光遇製譜</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -13,10 +13,10 @@
       --text-muted: #5d6d7e;
       --accent: #1c3b47;
       --grid-line: #2c3e50;
-      --c1: #111111; /* 黑 = 1 */
-      --c2: #d32f2f; /* 紅 = 2 */
-      --c3: #1976d2; /* 藍 = 3 */
-      --c4: #7b1fa2; /* 紫 = 4 */
+      --c1: #111111;
+      --c2: #d32f2f;
+      --c3: #1976d2;
+      --c4: #7b1fa2;
       --editor-line-height: 24px;
       --editor-font-size: 13px;
       --editor-pad-y: 10px;
@@ -377,6 +377,11 @@
 
     .sheet-page.has-song-title {
       padding-top: 24px;
+      justify-content: flex-start;
+    }
+
+    .sheet-page.has-song-title .page-footer {
+      margin-top: auto;
     }
 
     .sheet-page.is-hidden-page {
@@ -404,7 +409,6 @@
       align-items: center;
     }
 
-    /* 3列 x 5欄，每格為正方形 -> 整體寬高比為 5 / 3 */
     .measure-box {
       width: 100%;
       aspect-ratio: 5 / 3;
@@ -519,6 +523,7 @@
       .sheet-page.has-song-title,
       .sheet-page.has-song-title.is-hidden-page {
         padding-top: 24px;
+        justify-content: flex-start;
       }
       .sheet-page:last-child {
         page-break-after: auto;
@@ -529,7 +534,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v12</h1>
+    <h1>光遇製譜</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -642,7 +647,6 @@
   </div>
 
   <script id="core-logic">
-    // 註解：同格按的順序為1-2-3-4 數字一樣則一起按
     const KEY_COORD_MAP = {
       "1": [0, 0], "2": [0, 1], "3": [0, 2], "4": [0, 3], "5": [0, 4],
       "6": [1, 0], "7": [1, 1], "i": [1, 2], "1.": [1, 2], "2.": [1, 3], "3.": [1, 4],
@@ -874,7 +878,6 @@
           }
         }
 
-        // 同格按的順序為1-2-3-4 數字一樣則一起按
         for (const cellKey of coords) {
           currentEntry.gridMap.set(cellKey, {
             step: currentStep,
