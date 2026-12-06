@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v2</title>
+  <title>光遇製譜 v4</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -498,7 +498,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v2</h1>
+    <h1>光遇製譜 v4</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -518,14 +518,14 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（編號欄固定不浮動；同格輸入相同數字視為無效並跳出提示視窗）
+          數字譜內容（輸入 0 直接過一個 3×5 格子且保持空白；有輸入數字才顯示編號）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（同格超過 4 換下一格從 1 開始；同格輸入相同數字視為無效）"
+            placeholder="輸入 0 直接過一個 3×5 格子且保持空白；其餘同格超過 4 換下一格從 1 開始"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -545,7 +545,7 @@
         <span class="legend-item"><span class="dot c2"></span>紅 = 2</span>
         <span class="legend-item"><span class="dot c3"></span>藍 = 3</span>
         <span class="legend-item"><span class="dot c4"></span>紫 = 4</span>
-        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 黃色編號</span>
+        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 黃色編號（不連續延續下一組連號）</span>
       </div>
     </section>
 
@@ -659,7 +659,16 @@
       }
     }
 
+    /**
+     * 判斷單行是否為「0」（跳過一個 3x5 格子且保持空白）
+     */
+    function isZeroSkipLine(lineText) {
+      return lineText.trim() === "0";
+    }
+
     function extractLineNoteTokens(lineText) {
+      if (isZeroSkipLine(lineText)) return [];
+
       const normalized = lineText
         .replace(/̇/g, ".")
         .replace(/'/g, ".")
@@ -698,20 +707,21 @@
     }
 
     /**
-     * 檢查同一格內是否有重複輸入相同音符／數字
+     * 檢查同一格內是否有重複輸入相同音符／數字（遇到 0 跳格則重置目前格子狀態）
      */
     function findDuplicateInSameGrid(lines) {
       const gridEntries = [];
       let currentEntry = null;
       let currentStep = 1;
 
-      function startNewGrid() {
+      function startNewGrid(isBlankSkip = false) {
         const gridIndex = gridEntries.length;
         const gridNumber = (gridIndex % PER_PAGE) + 1;
         currentStep = 1;
         currentEntry = {
           gridIndex,
           gridNumber,
+          isBlankSkip,
           gridMap: new Map(),
           seenLabelsInGrid: new Set()
         };
@@ -719,6 +729,13 @@
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (isZeroSkipLine(lines[lineIdx])) {
+          startNewGrid(true);
+          currentEntry = null;
+          currentStep = 1;
+          continue;
+        }
+
         const tokens = extractLineNoteTokens(lines[lineIdx]);
         if (tokens.length === 0) continue;
 
@@ -735,11 +752,11 @@
 
         const coords = extractLineCoords(lines[lineIdx]);
         if (!currentEntry) {
-          startNewGrid();
+          startNewGrid(false);
         } else {
           const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
           if (isOccupied || currentStep > MAX_STEP) {
-            startNewGrid();
+            startNewGrid(false);
           }
         }
 
@@ -769,7 +786,7 @@
 
     /**
      * 解析譜面並回傳：
-     * - grids: 每個 3x5 格子的 Map（換格就從 1 開始；同一格內數字最高為 4，超過就換下一格從 1 開始）
+     * - grids: 每個 3x5 格子的 Map（輸入 0 直接過一個 3x5 格子且保持空白；換格就從 1 開始；同格最高 4）
      * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
      * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
      * - lineTopOffsets: 每一行在編號欄中的 y 座標
@@ -784,8 +801,8 @@
       let currentStep = 1;
       let nextPageBadgeToShow = 1;
 
-      function startNewGrid(lineIdx) {
-        if (currentEntry) {
+      function startNewGrid(lineIdx, isBlankSkip = false) {
+        if (gridEntries.length > 0) {
           const completedCount = gridEntries.length;
           if (completedCount % PER_PAGE === 0) {
             const newPageIdx = Math.floor(completedCount / PER_PAGE);
@@ -797,17 +814,25 @@
         const gridIndex = gridEntries.length;
         const gridNumber = (gridIndex % PER_PAGE) + 1;
         currentStep = 1;
-        currentEntry = {
+        const entry = {
           gridIndex,
           gridNumber,
+          isBlankSkip,
           gridMap: new Map(),
           distinctNotes: new Set(),
-          lineIndices: []
+          lineIndices: isBlankSkip ? [lineIdx] : []
         };
-        gridEntries.push(currentEntry);
+        gridEntries.push(entry);
+        currentEntry = isBlankSkip ? null : entry;
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (isZeroSkipLine(lines[lineIdx])) {
+          startNewGrid(lineIdx, true);
+          currentStep = 1;
+          continue;
+        }
+
         const coords = extractLineCoords(lines[lineIdx]);
 
         if (coords.length === 0) {
@@ -821,11 +846,11 @@
         }
 
         if (!currentEntry) {
-          startNewGrid(lineIdx);
+          startNewGrid(lineIdx, false);
         } else {
           const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
           if (isOccupied || currentStep > MAX_STEP) {
-            startNewGrid(lineIdx);
+            startNewGrid(lineIdx, false);
           }
         }
 
@@ -845,14 +870,29 @@
       const lineMultiMap = new Map();
       const lineBadgeMap = new Map();
 
-      for (const entry of gridEntries) {
-        const isMulti = entry.distinctNotes.size > 1;
+      let prevEntryWasYellow = false;
+
+      for (let idx = 0; idx < gridEntries.length; idx++) {
+        const entry = gridEntries[idx];
+        const hasMultipleDistinctNotes = !entry.isBlankSkip && entry.distinctNotes.size > 1;
+
+        let showYellowForEntry = false;
+        if (hasMultipleDistinctNotes && !prevEntryWasYellow) {
+          showYellowForEntry = true;
+          prevEntryWasYellow = true;
+        } else {
+          showYellowForEntry = false;
+          prevEntryWasYellow = false;
+        }
+
         const gridPageIdx = Math.floor(entry.gridIndex / PER_PAGE) + 1;
 
-        for (const lIdx of entry.lineIndices) {
-          lineGridMap.set(lIdx, entry.gridIndex);
-          lineNumberMap.set(lIdx, entry.gridNumber);
-          lineMultiMap.set(lIdx, isMulti);
+        if (!entry.isBlankSkip) {
+          for (const lIdx of entry.lineIndices) {
+            lineGridMap.set(lIdx, entry.gridIndex);
+            lineNumberMap.set(lIdx, entry.gridNumber);
+            lineMultiMap.set(lIdx, showYellowForEntry);
+          }
         }
 
         if (entry.lineIndices.length > 0 && gridPageIdx >= nextPageBadgeToShow) {
@@ -864,7 +904,8 @@
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-        if (lineGridMap.has(lineIdx)) {
+        const hasNotesOnLine = extractLineCoords(lines[lineIdx]).length > 0;
+        if (hasNotesOnLine && lineGridMap.has(lineIdx)) {
           lineMeta.push({
             gridIndex: lineGridMap.get(lineIdx),
             gridNumber: lineNumberMap.get(lineIdx),
@@ -876,7 +917,7 @@
             gridIndex: null,
             gridNumber: null,
             isMultiNoteInGrid: false,
-            pageStartBadge: null
+            pageStartBadge: lineBadgeMap.get(lineIdx) || null
           });
         }
       }
