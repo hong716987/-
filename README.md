@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v9</title>
+  <title>光遇製譜 v10</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -26,21 +26,17 @@
       box-sizing: border-box;
     }
 
-    html, body {
+    body {
       margin: 0;
-      padding: 0;
-      width: 100%;
-      overflow-x: hidden;
       font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
       background: var(--bg-app);
       color: var(--text-main);
     }
 
     header.topbar {
-      width: 100%;
       background: var(--accent);
       color: #fff;
-      padding: 12px 24px;
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -117,24 +113,23 @@
     }
 
     .workspace {
-      width: 100%;
-      max-width: 1680px;
+      max-width: 1400px;
       margin: 18px auto;
-      padding: 0 24px 36px;
+      padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 450px minmax(0, 1fr);
-      gap: 22px;
+      grid-template-columns: 490px 1fr;
+      gap: 18px;
       align-items: start;
+      justify-content: center;
     }
 
-    @media (max-width: 1120px) {
+    @media (max-width: 1024px) {
       .workspace {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 1fr;
       }
     }
 
     .panel {
-      width: 100%;
       background: var(--bg-card);
       border: 1px solid var(--border-ui);
       border-radius: 10px;
@@ -167,8 +162,7 @@
 
     .editor-with-gutter {
       display: flex;
-      width: 100%;
-      height: 312px;
+      height: 288px;
       border: 1px solid var(--border-ui);
       border-radius: 6px;
       overflow: hidden;
@@ -240,7 +234,6 @@
 
     textarea.score-input {
       flex: 1;
-      min-width: 0;
       height: 100%;
       resize: none;
       border: none;
@@ -297,7 +290,7 @@
 
     .preview-column {
       width: 100%;
-      min-width: 0;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -306,12 +299,12 @@
 
     .pager-bar {
       width: 100%;
-      max-width: 960px;
+      max-width: 794px;
       margin: 0 auto;
       background: var(--bg-card);
       border: 1px solid var(--border-ui);
       border-radius: 10px;
-      padding: 10px 18px;
+      padding: 10px 16px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
       display: flex;
       flex-wrap: wrap;
@@ -363,14 +356,13 @@
     }
 
     .sheet-page {
-      width: 100%;
-      max-width: 960px;
-      aspect-ratio: 794 / 1123;
+      width: 794px;
+      min-height: 1123px;
       margin: 0 auto;
       background: #ffffff;
       border: 1px solid #cfd8dc;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      padding: clamp(28px, 6vw, 3cm) clamp(14px, 2.6vw, 28px) clamp(20px, 3vw, 32px);
+      padding: 3cm 34px 36px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -382,11 +374,11 @@
 
     .song-title-header {
       text-align: center;
-      font-size: clamp(18px, 2.8vw, 24px);
+      font-size: 22px;
       font-weight: 700;
       letter-spacing: 2px;
       color: var(--accent);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       line-height: 1.3;
     }
 
@@ -396,8 +388,8 @@
 
     .grid-6x6 {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: clamp(6px, 1.3vw, 13px);
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
       align-items: center;
     }
 
@@ -406,21 +398,20 @@
       width: 100%;
       aspect-ratio: 5 / 3;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      grid-template-rows: repeat(3, minmax(0, 1fr));
-      border: 1.3px solid var(--grid-line);
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      border: 1.2px solid var(--grid-line);
       background: #fff;
     }
 
     .cell-3x5 {
-      width: 100%;
-      height: 100%;
-      border-right: 0.85px solid var(--grid-line);
-      border-bottom: 0.85px solid var(--grid-line);
+      aspect-ratio: 1 / 1;
+      border-right: 0.75px solid var(--grid-line);
+      border-bottom: 0.75px solid var(--grid-line);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(11px, 1.5vw, 15px);
+      font-size: 12px;
       font-weight: 700;
       line-height: 1;
       user-select: none;
@@ -441,7 +432,7 @@
 
     .page-footer {
       text-align: center;
-      font-size: clamp(12px, 1.6vw, 14px);
+      font-size: 13px;
       color: #555;
       margin-top: 14px;
       padding-top: 6px;
@@ -507,7 +498,6 @@
       .sheet-page.is-hidden-page {
         display: flex !important;
         width: 100%;
-        max-width: none;
         min-height: 100vh;
         padding-top: 3cm;
         border: none;
@@ -524,7 +514,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v9</h1>
+    <h1>光遇製譜 v10</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -1259,7 +1249,7 @@
 
         const footerEl = document.createElement("div");
         footerEl.className = "page-footer";
-        footerEl.textContent = `- ${pageIdx + 1} / ${totalPages} - (v9)`;
+        footerEl.textContent = `- ${pageIdx + 1} / ${totalPages} -`;
         pageEl.appendChild(footerEl);
 
         container.appendChild(pageEl);
