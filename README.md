@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v5</title>
+  <title>光遇製譜 第一版</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -509,7 +509,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v5</h1>
+    <h1>光遇製譜 v6</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -536,14 +536,14 @@
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在此輸入數字譜 "
+            placeholder="在此輸入數字譜"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
             onscroll="syncGutterScroll()"
           ></textarea>
         </div>
-        <div class="note-rule-comment">表演提示：同格按的順序為1-2-3-4 數字一樣則一起按</div>
+        <div class="note-rule-comment">註解：同格按的順序為1-2-3-4 數字一樣則一起按</div>
       </div>
 
       <div class="field-row">
