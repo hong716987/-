@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇通用 3×5 方格譜轉換器（正方形格）</title>
+  <title>光遇製譜</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -229,7 +229,6 @@
       align-items: center;
     }
 
-    /* 3列 x 5欄，每格為正方形 -> 整體寬高比為 5 / 3 */
     .measure-box {
       width: 100%;
       aspect-ratio: 5 / 3;
@@ -347,7 +346,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇通用 3×5 方格譜轉換器（6×6 自動分頁・正方形格）</h1>
+    <h1>光遇製譜</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll()">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -412,7 +411,6 @@
   </div>
 
   <script id="core-logic">
-    // 15 鍵座標對應 (row 0~2, col 0~4)
     const KEY_COORD_MAP = {
       "1": [0, 0], "2": [0, 1], "3": [0, 2], "4": [0, 3], "5": [0, 4],
       "6": [1, 0], "7": [1, 1], "i": [1, 2], "1.": [1, 2], "2.": [1, 3], "3.": [1, 4],
@@ -420,10 +418,10 @@
     };
 
     const STEP_HEX = {
-      1: "#111111", // 黑 = 1
-      2: "#d32f2f", // 紅 = 2
-      3: "#1976d2", // 藍 = 3
-      4: "#7b1fa2"  // 紫 = 4
+      1: "#111111",
+      2: "#d32f2f",
+      3: "#1976d2",
+      4: "#7b1fa2"
     };
 
     const MAX_STEP = 4;
@@ -572,7 +570,6 @@
       const perPage = 36;
       const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
 
-      // A4 比例高解析度畫布
       const canvasW = 1240;
       const canvasH = 1754;
       const jpegPages = [];
@@ -581,7 +578,6 @@
       const gap = 18;
       const gridW = canvasW - sideMargin * 2;
 
-      // 每個 3x5 方格寬度固定，高度為寬度的 3/5，讓 5x3 共 15 格嚴格為正方形
       const boxW = (gridW - gap * 5) / 6;
       const cellSize = boxW / 5;
       const boxH = cellSize * 3;
