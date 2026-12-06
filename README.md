@@ -529,21 +529,21 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（輸入 0 直接過一個 3×5 格子且保持空白；有輸入數字才顯示編號）
+          數字譜內容（輸入 0 = 譜上空一格；只有輸入1-4才顯示編號；按下鍵盤的Enter為結束當前的音）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="輸入 0 直接過一個 3×5 格子且保持空白；同格按的順序為1-2-3-4 數字一樣則一起按"
+            placeholder="在此輸入數字譜 "
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
             onscroll="syncGutterScroll()"
           ></textarea>
         </div>
-        <div class="note-rule-comment">註解：同格按的順序為1-2-3-4 數字一樣則一起按</div>
+        <div class="note-rule-comment">表演提示：同格按的順序為1-2-3-4 數字一樣則一起按</div>
       </div>
 
       <div class="field-row">
