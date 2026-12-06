@@ -512,14 +512,14 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（同格編號數字一致；同格有不同音則同格編號皆為黃色標記；換頁顯示頁數標記）
+          數字譜內容（每格最高 4，超過換下一格；同格編號數字一致，有不同音則同格編號皆為黃色）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（同一 3×5 格內數字對應編號，有不同音時同格編號皆為黃色）"
+            placeholder="在這裡貼上或編輯任何數字譜（每 3×5 格最高 4，超過即換下一格）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -604,7 +604,7 @@
       4: "#7b1fa2"
     };
 
-    const MAX_STEP = 4;
+    const MAX_PER_GRID = 4;
     const PER_PAGE = 36;
     const LINE_HEIGHT_PX = 22;
 
@@ -643,6 +643,13 @@
       return coords;
     }
 
+    /**
+     * 解析譜面並回傳：
+     * - grids: 每個 3x5 格子的 Map（同格內最高 4 個音符／步驟，超過即換下一格）
+     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
+     * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
+     * - lineTopOffsets: 每一行在編號欄中的 y 座標
+     */
     function analyzeScoreStructure(lines) {
       const grids = [];
       const lineMeta = [];
@@ -650,7 +657,7 @@
 
       const gridEntries = [];
       let currentEntry = null;
-      let currentGroupCount = 0;
+      let currentStepCount = 0;
       let nextPageBadgeToShow = 1;
 
       function startNewGrid(lineIdx) {
@@ -665,7 +672,7 @@
         }
         const gridIndex = gridEntries.length;
         const gridNumber = (gridIndex % PER_PAGE) + 1;
-        const colorStep = (gridIndex % MAX_STEP) + 1;
+        const colorStep = (gridIndex % MAX_PER_GRID) + 1;
         currentEntry = {
           gridIndex,
           gridNumber,
@@ -675,7 +682,7 @@
           lineIndices: []
         };
         gridEntries.push(currentEntry);
-        currentGroupCount = 0;
+        currentStepCount = 0;
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
@@ -695,19 +702,20 @@
         }
 
         const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
-        if (isOccupied || currentGroupCount >= MAX_STEP) {
+        if (isOccupied || currentStepCount >= MAX_PER_GRID) {
           startNewGrid(lineIdx);
         }
 
+        const nextStepVal = Math.min(MAX_PER_GRID, currentStepCount + 1);
         for (const cellKey of coords) {
           currentEntry.gridMap.set(cellKey, {
             step: currentEntry.colorStep,
-            label: String(currentEntry.gridNumber)
+            label: String(nextStepVal)
           });
           currentEntry.distinctNotes.add(cellKey);
         }
         currentEntry.lineIndices.push(lineIdx);
-        currentGroupCount += 1;
+        currentStepCount += 1;
       }
 
       const lineGridMap = new Map();
