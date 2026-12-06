@@ -117,7 +117,7 @@
       margin: 18px auto;
       padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 460px 1fr;
+      grid-template-columns: 470px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -161,7 +161,7 @@
 
     .editor-with-gutter {
       display: flex;
-      height: 264px;
+      height: 280px;
       border: 1px solid var(--border-ui);
       border-radius: 6px;
       overflow: hidden;
@@ -169,28 +169,55 @@
     }
 
     .line-number-gutter {
-      width: 44px;
+      width: 62px;
       flex-shrink: 0;
       background: #f1f5f9;
       border-right: 1px solid var(--border-ui);
       padding: var(--editor-pad-y) 4px;
       font-family: Consolas, "Courier New", monospace;
       font-size: 12px;
-      line-height: var(--editor-line-height);
       color: #475569;
       text-align: center;
       overflow: hidden;
       user-select: none;
     }
 
+    .gutter-line-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .gutter-page-badge {
+      width: 100%;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 16px;
+      height: 16px;
+      background: #1c3b47;
+      color: #ffffff;
+      border-radius: 4px;
+      margin-bottom: 2px;
+      letter-spacing: -0.3px;
+    }
+
     .gutter-row {
+      width: 100%;
       height: var(--editor-line-height);
       line-height: var(--editor-line-height);
       font-weight: 700;
+      border-radius: 4px;
     }
 
     .gutter-row.has-slot {
       color: var(--accent);
+    }
+
+    .gutter-row.multi-note {
+      background: #fef08a;
+      color: #854d0e;
+      box-shadow: inset 0 0 0 1px #eab308;
     }
 
     textarea.score-input {
@@ -236,6 +263,7 @@
     .dot.c2 { background: var(--c2); }
     .dot.c3 { background: var(--c3); }
     .dot.c4 { background: var(--c4); }
+    .dot.yellow-alert { background: #eab308; }
 
     .preview-column {
       display: flex;
@@ -479,7 +507,7 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（左側編號 1～36 循環，右邊換下一個 3×5 格子才換編號；同一行未按 Enter 皆視為和弦、不換數字）
+          數字譜內容（編號 1～36 循環；換頁顯示頁數標記；同一 3×5 格內有不同音則編號轉黃色，換格恢復）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
@@ -506,6 +534,7 @@
         <span class="legend-item"><span class="dot c2"></span>紅 = 2</span>
         <span class="legend-item"><span class="dot c3"></span>藍 = 3</span>
         <span class="legend-item"><span class="dot c4"></span>紫 = 4</span>
+        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 黃色編號</span>
       </div>
     </section>
 
@@ -573,6 +602,7 @@
     const MAX_STEP = 4;
     const PER_PAGE = 36;
     const LINE_HEIGHT_PX = 22;
+    const PAGE_BADGE_HEIGHT_PX = 18;
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
@@ -609,18 +639,33 @@
       return coords;
     }
 
+    /**
+     * 解析譜面並回傳：
+     * - grids: 每個 3x5 格子的 Map
+     * - gridDistinctNotes: 每個 3x5 格子內出現過的不同音（座標鍵）集合
+     * - lineMeta: 每一行的 { gridIndex, isMultiNoteInGrid, pageStartBadge }
+     * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
+     * - lineTopOffsets: 每一行在編號欄中的累積 y 座標（含頁數標記高度），供精準捲動跳轉
+     */
     function analyzeScoreStructure(lines) {
       const grids = [];
-      const lineGridIndices = [];
+      const gridDistinctNotes = [];
+      const lineMeta = [];
       const pageFirstLineIndices = [0];
 
       let currentGrid = new Map();
+      let currentDistinctNotes = new Set();
       let currentStep = 1;
+      let nextPageBadgeToShow = 1;
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
         const coords = extractLineCoords(lines[lineIdx]);
         if (coords.length === 0) {
-          lineGridIndices.push(null);
+          lineMeta.push({
+            gridIndex: null,
+            isMultiNoteInGrid: false,
+            pageStartBadge: null
+          });
           continue;
         }
 
@@ -629,54 +674,109 @@
         if (isOccupied || currentStep > MAX_STEP) {
           if (currentGrid.size > 0) {
             grids.push(currentGrid);
-            const nextGridIdx = grids.length;
-            if (nextGridIdx % PER_PAGE === 0) {
-              const newPageIdx = Math.floor(nextGridIdx / PER_PAGE);
+            gridDistinctNotes.push(currentDistinctNotes);
+            const completedCount = grids.length;
+            if (completedCount % PER_PAGE === 0) {
+              const newPageIdx = Math.floor(completedCount / PER_PAGE);
               if (pageFirstLineIndices[newPageIdx] === undefined) {
                 pageFirstLineIndices[newPageIdx] = lineIdx;
               }
             }
           }
           currentGrid = new Map();
+          currentDistinctNotes = new Set();
           currentStep = 1;
         }
 
         for (const cellKey of coords) {
           currentGrid.set(cellKey, { step: currentStep });
+          currentDistinctNotes.add(cellKey);
         }
 
+        const activeGridIdx = grids.length;
+        const gridPageIdx = Math.floor(activeGridIdx / PER_PAGE) + 1;
+        let pageStartBadge = null;
+        if (gridPageIdx >= nextPageBadgeToShow) {
+          pageStartBadge = gridPageIdx;
+          nextPageBadgeToShow = gridPageIdx + 1;
+        }
+
+        const isMultiNoteInGrid = currentDistinctNotes.size > 1;
+
+        lineMeta.push({
+          gridIndex: activeGridIdx,
+          isMultiNoteInGrid,
+          pageStartBadge
+        });
+
         currentStep += 1;
-        lineGridIndices.push(grids.length);
       }
 
       if (currentGrid.size > 0) {
         grids.push(currentGrid);
+        gridDistinctNotes.push(currentDistinctNotes);
       }
 
-      return { grids, lineGridIndices, pageFirstLineIndices };
+      const lineTopOffsets = [];
+      let accOffset = 0;
+      for (let i = 0; i < lines.length; i++) {
+        lineTopOffsets.push(accOffset);
+        const meta = lineMeta[i];
+        const badgeExtra = meta && meta.pageStartBadge ? PAGE_BADGE_HEIGHT_PX : 0;
+        accOffset += LINE_HEIGHT_PX + badgeExtra;
+      }
+
+      return {
+        grids,
+        gridDistinctNotes,
+        lineMeta,
+        pageFirstLineIndices,
+        lineTopOffsets
+      };
     }
 
     function parseScoreToGrids(rawText) {
       return analyzeScoreStructure(rawText.split(/\r?\n/)).grids;
     }
 
-    function renderLineNumberGutter(lines, lineGridIndices) {
+    /**
+     * 渲染左側 1～36 循環編號欄：
+     * - 換頁時在該頁首行上方顯示「第 X 頁」標記
+     * - 同一個 3x5 格子內若有不同音，編號轉為黃色，直到換到下一個 3x5 格子才恢復原色
+     */
+    function renderLineNumberGutter(lines, lineMeta) {
       const gutter = document.getElementById("lineNumberGutter");
       if (!gutter) return;
 
       gutter.innerHTML = "";
       for (let i = 0; i < lines.length; i++) {
+        const meta = lineMeta[i] || { gridIndex: null, isMultiNoteInGrid: false, pageStartBadge: null };
+        const blockEl = document.createElement("div");
+        blockEl.className = "gutter-line-block";
+
+        if (meta.pageStartBadge) {
+          const badgeEl = document.createElement("div");
+          badgeEl.className = "gutter-page-badge";
+          badgeEl.textContent = `第${meta.pageStartBadge}頁`;
+          blockEl.appendChild(badgeEl);
+        }
+
         const rowEl = document.createElement("div");
         rowEl.className = "gutter-row";
-        const gIdx = lineGridIndices[i];
-        if (typeof gIdx === "number") {
-          const badgeNum = (gIdx % PER_PAGE) + 1;
+
+        if (typeof meta.gridIndex === "number") {
+          const badgeNum = (meta.gridIndex % PER_PAGE) + 1;
           rowEl.textContent = String(badgeNum);
           rowEl.classList.add("has-slot");
+          if (meta.isMultiNoteInGrid) {
+            rowEl.classList.add("multi-note");
+          }
         } else {
           rowEl.textContent = "";
         }
-        gutter.appendChild(rowEl);
+
+        blockEl.appendChild(rowEl);
+        gutter.appendChild(blockEl);
       }
 
       syncGutterScroll();
@@ -690,7 +790,10 @@
       }
     }
 
-    function scrollEditorToPage(pageIdx, pageFirstLineIndices) {
+    /**
+     * 翻頁或跳轉到指定頁碼時，將輸入欄捲動至該頁對應位置並移動游標至該頁首行
+     */
+    function scrollEditorToPage(pageIdx, pageFirstLineIndices, lineTopOffsets = []) {
       const ta = document.getElementById("scoreTextInput");
       if (!ta) return;
 
@@ -699,19 +802,31 @@
           ? pageFirstLineIndices[pageIdx]
           : 0;
 
-      const targetScrollTop = Math.max(0, targetLineIdx * LINE_HEIGHT_PX);
+      const targetScrollTop =
+        typeof lineTopOffsets[targetLineIdx] === "number"
+          ? lineTopOffsets[targetLineIdx]
+          : Math.max(0, targetLineIdx * LINE_HEIGHT_PX);
+
       ta.scrollTop = targetScrollTop;
       syncGutterScroll();
+
+      const lines = ta.value.split(/\r?\n/);
+      let charPos = 0;
+      for (let i = 0; i < Math.min(targetLineIdx, lines.length); i++) {
+        charPos += lines[i].length + 1;
+      }
+      ta.focus();
+      ta.setSelectionRange(charPos, charPos);
     }
 
-    function getActiveGridIndex(textarea, lineGridIndices) {
+    function getActiveGridIndex(textarea, lineMeta) {
       const fullText = textarea.value;
       const caretPos = typeof textarea.selectionStart === "number" ? textarea.selectionStart : fullText.length;
       const caretLineIdx = fullText.slice(0, caretPos).split(/\r?\n/).length - 1;
 
       for (let i = caretLineIdx; i >= 0; i--) {
-        if (typeof lineGridIndices[i] === "number") {
-          return lineGridIndices[i];
+        if (lineMeta[i] && typeof lineMeta[i].gridIndex === "number") {
+          return lineMeta[i].gridIndex;
         }
       }
       return 0;
@@ -765,22 +880,22 @@
 
     function changePage(delta) {
       const rawText = document.getElementById("scoreTextInput").value;
-      const { grids, pageFirstLineIndices } = analyzeScoreStructure(rawText.split(/\r?\n/));
+      const { grids, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(rawText.split(/\r?\n/));
       const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
       const nextPage = Math.min(totalPages - 1, Math.max(0, currentPreviewPage + delta));
 
       showPagerError("");
       if (nextPage !== currentPreviewPage) {
         currentPreviewPage = nextPage;
-        renderAll({ followActive: false, scrollEditor: true, pageFirstLineIndices });
+        renderAll({ followActive: false, scrollEditor: true, pageFirstLineIndices, lineTopOffsets });
       } else {
-        scrollEditorToPage(currentPreviewPage, pageFirstLineIndices);
+        scrollEditorToPage(currentPreviewPage, pageFirstLineIndices, lineTopOffsets);
       }
     }
 
     function jumpToInputPage() {
       const rawText = document.getElementById("scoreTextInput").value;
-      const { grids, pageFirstLineIndices } = analyzeScoreStructure(rawText.split(/\r?\n/));
+      const { grids, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(rawText.split(/\r?\n/));
       const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
       const jumpInput = document.getElementById("pageJumpInput");
       const rawVal = jumpInput.value.trim();
@@ -807,15 +922,15 @@
 
       showPagerError("");
       currentPreviewPage = targetOneBased - 1;
-      renderAll({ followActive: false, scrollEditor: true, pageFirstLineIndices });
+      renderAll({ followActive: false, scrollEditor: true, pageFirstLineIndices, lineTopOffsets });
     }
 
     function handleScoreInput() {
       const ta = document.getElementById("scoreTextInput");
       const lines = ta.value.split(/\r?\n/);
-      const { lineGridIndices, pageFirstLineIndices } = analyzeScoreStructure(lines);
+      const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
-      const activeGridIdx = getActiveGridIndex(ta, lineGridIndices);
+      const activeGridIdx = getActiveGridIndex(ta, lineMeta);
       const activePageIdx = Math.floor(activeGridIdx / PER_PAGE);
       const prevPageIdx = Math.floor(lastActiveGridIndex / PER_PAGE);
       const movedToNewPage = activePageIdx !== prevPageIdx;
@@ -826,24 +941,31 @@
         followActive: movedToNewPage,
         targetPage: activePageIdx,
         scrollToPreview: movedToNewPage,
-        scrollEditor: false,
-        pageFirstLineIndices
+        scrollEditor: movedToNewPage,
+        pageFirstLineIndices,
+        lineTopOffsets
       });
     }
 
     function syncPageToCaret() {
       const ta = document.getElementById("scoreTextInput");
       const lines = ta.value.split(/\r?\n/);
-      const { lineGridIndices } = analyzeScoreStructure(lines);
+      const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
-      const activeGridIdx = getActiveGridIndex(ta, lineGridIndices);
+      const activeGridIdx = getActiveGridIndex(ta, lineMeta);
       const activePageIdx = Math.floor(activeGridIdx / PER_PAGE);
       lastActiveGridIndex = activeGridIdx;
 
       if (activePageIdx !== currentPreviewPage) {
         showPagerError("");
         currentPreviewPage = activePageIdx;
-        renderAll({ followActive: false, scrollToPreview: false, scrollEditor: false });
+        renderAll({
+          followActive: false,
+          scrollToPreview: false,
+          scrollEditor: true,
+          pageFirstLineIndices,
+          lineTopOffsets
+        });
       }
     }
 
@@ -853,16 +975,17 @@
         targetPage = null,
         scrollToPreview = false,
         scrollEditor = false,
-        pageFirstLineIndices: providedFirstLines = null
+        pageFirstLineIndices: providedFirstLines = null,
+        lineTopOffsets: providedOffsets = null
       } = options;
 
       const container = document.getElementById("previewContainer");
       const title = document.getElementById("songTitleInput").value.trim();
       const rawText = document.getElementById("scoreTextInput").value;
       const lines = rawText.split(/\r?\n/);
-      const { grids, lineGridIndices, pageFirstLineIndices } = analyzeScoreStructure(lines);
+      const { grids, lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
-      renderLineNumberGutter(lines, lineGridIndices);
+      renderLineNumberGutter(lines, lineMeta);
 
       const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
 
@@ -913,7 +1036,11 @@
       updatePagerControls(totalPages);
 
       if (scrollEditor) {
-        scrollEditorToPage(currentPreviewPage, providedFirstLineIndices || pageFirstLineIndices);
+        scrollEditorToPage(
+          currentPreviewPage,
+          providedFirstLines || pageFirstLineIndices,
+          providedOffsets || lineTopOffsets
+        );
       }
 
       if (scrollToPreview) {
@@ -948,7 +1075,6 @@
       const cellSize = boxW / 5;
       const boxH = cellSize * 3;
 
-      // A4 寬度 21cm 對應 canvasW，上方留白固定 3cm
       const topMargin = Math.round((3 / 21) * canvasW);
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
