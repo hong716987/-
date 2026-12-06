@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v8</title>
+  <title>光遇製譜 v9</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -524,7 +524,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v8</h1>
+    <h1>光遇製譜 v9</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -687,9 +687,6 @@
       }
     }
 
-    /**
-     * 判斷單行是否為「0」（跳過一個 3x5 格子且保持空白）
-     */
     function isZeroSkipLine(lineText) {
       return lineText.trim() === "0";
     }
@@ -734,9 +731,6 @@
       return coords;
     }
 
-    /**
-     * 檢查同一格內是否有重複輸入相同音符／數字（遇到 0 跳格則重置目前格子狀態）
-     */
     function findDuplicateInSameGrid(lines) {
       const gridEntries = [];
       let currentEntry = null;
@@ -812,14 +806,6 @@
       return null;
     }
 
-    /**
-     * 解析譜面並回傳：
-     * - 註解：同格按的順序為1-2-3-4 數字一樣則一起按
-     * - grids: 每個 3x5 格子的 Map（輸入 0 直接過一個 3x5 格子且保持空白；換格就從 1 開始；同格最高 4）
-     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
-     * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
-     * - lineTopOffsets: 每一行在編號欄中的 y 座標
-     */
     function analyzeScoreStructure(lines) {
       const grids = [];
       const lineMeta = [];
@@ -1273,7 +1259,7 @@
 
         const footerEl = document.createElement("div");
         footerEl.className = "page-footer";
-        footerEl.textContent = `- ${pageIdx + 1} / ${totalPages} -`;
+        footerEl.textContent = `- ${pageIdx + 1} / ${totalPages} - (v9)`;
         pageEl.appendChild(footerEl);
 
         container.appendChild(pageEl);
