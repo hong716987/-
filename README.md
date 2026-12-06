@@ -364,24 +364,20 @@
 
     .sheet-page {
       width: 794px;
-      min-height: 1123px;
+      height: auto;
+      min-height: 0;
       margin: 0 auto;
       background: #ffffff;
       border: 1px solid #cfd8dc;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      padding: 3cm 34px 36px;
+      padding: 36px 34px 28px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
     }
 
     .sheet-page.has-song-title {
       padding-top: 24px;
-      justify-content: flex-start;
-    }
-
-    .sheet-page.has-song-title .page-footer {
-      margin-top: auto;
     }
 
     .sheet-page.is-hidden-page {
@@ -449,8 +445,8 @@
       text-align: center;
       font-size: 13px;
       color: #555;
-      margin-top: 14px;
-      padding-top: 6px;
+      margin-top: 18px;
+      padding-top: 4px;
     }
 
     .modal-backdrop {
@@ -513,8 +509,9 @@
       .sheet-page.is-hidden-page {
         display: flex !important;
         width: 100%;
-        min-height: 100vh;
-        padding-top: 3cm;
+        height: auto;
+        min-height: 0;
+        padding-top: 36px;
         border: none;
         box-shadow: none;
         page-break-after: always;
@@ -523,7 +520,6 @@
       .sheet-page.has-song-title,
       .sheet-page.has-song-title.is-hidden-page {
         padding-top: 24px;
-        justify-content: flex-start;
       }
       .sheet-page:last-child {
         page-break-after: auto;
@@ -1310,7 +1306,6 @@
       const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
 
       const canvasW = 1240;
-      const canvasH = 1754;
       const jpegPages = [];
 
       const sideMargin = 64;
@@ -1320,11 +1315,16 @@
       const boxW = (gridW - gap * 5) / 6;
       const cellSize = boxW / 5;
       const boxH = cellSize * 3;
-
-      const defaultTopMargin = Math.round((3 / 21) * canvasW);
+      const gridTotalH = boxH * 6 + gap * 5;
       const titleGapPx = Math.round((0.8 / 21) * canvasW);
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+        const showTitle = pageIdx === 0 && hasCustomTitle;
+        const topPad = showTitle ? 36 : 52;
+        const titleBlockH = showTitle ? 44 + titleGapPx : 0;
+        const footerSpace = 68;
+        const canvasH = topPad + titleBlockH + gridTotalH + footerSpace;
+
         const pageCanvas = document.createElement("canvas");
         pageCanvas.width = canvasW;
         pageCanvas.height = canvasH;
@@ -1333,17 +1333,15 @@
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvasW, canvasH);
 
-        const titleY = 36;
-        const topMargin = pageIdx === 0 && hasCustomTitle ? titleY + 20 + titleGapPx : defaultTopMargin;
-
-        if (pageIdx === 0 && title) {
+        if (showTitle) {
           ctx.fillStyle = "#1c3b47";
           ctx.font = "bold 36px 'Microsoft JhengHei', 'PingFang TC', sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(title, canvasW / 2, titleY);
+          ctx.fillText(title, canvasW / 2, topPad + 18);
         }
 
+        const topMargin = topPad + titleBlockH;
         const start = pageIdx * PER_PAGE;
         const pageItems = grids.slice(start, start + PER_PAGE);
 
@@ -1395,7 +1393,7 @@
         ctx.font = "22px Arial, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`- ${pageIdx + 1} / ${totalPages} -`, canvasW / 2, canvasH - 42);
+        ctx.fillText(`- ${pageIdx + 1} / ${totalPages} -`, canvasW / 2, canvasH - 30);
 
         const dataUrl = pageCanvas.toDataURL("image/jpeg", 0.92);
         const base64 = dataUrl.split(",")[1];
@@ -1457,19 +1455,19 @@
       offsets[pagesId] = currentOffset;
       pushStr(`${pagesId} 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageCount} >>\nendobj\n`);
 
-      const a4W = 595.28;
-      const a4H = 841.89;
+      const pdfPageW = 595.28;
 
       for (let i = 0; i < pageCount; i++) {
         const pId = pageObjIds[i];
         const iId = imgObjIds[i];
         const cId = contentObjIds[i];
         const pg = pages[i];
+        const pdfPageH = (pdfPageW * pg.height) / pg.width;
 
         offsets[pId] = currentOffset;
         pushStr(
           `${pId} 0 obj\n` +
-          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${a4W} ${a4H}] ` +
+          `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pdfPageW} ${pdfPageH}] ` +
           `/Resources << /XObject << /Im${i} ${iId} 0 R >> >> ` +
           `/Contents ${cId} 0 R >>\nendobj\n`
         );
@@ -1483,7 +1481,7 @@
         pushBytes(pg.bytes);
         pushStr(`\nendstream\nendobj\n`);
 
-        const streamCmd = `q ${a4W} 0 0 ${a4H} 0 0 cm /Im${i} Do Q\n`;
+        const streamCmd = `q ${pdfPageW} 0 0 ${pdfPageH} 0 0 cm /Im${i} Do Q\n`;
         offsets[cId] = currentOffset;
         pushStr(
           `${cId} 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`
