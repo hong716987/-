@@ -183,23 +183,28 @@
     }
 
     .gutter-line-block {
+      position: relative;
+      height: var(--editor-line-height);
       display: flex;
-      flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: center;
     }
 
     .gutter-page-badge {
-      width: 100%;
-      font-size: 10px;
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2;
+      white-space: nowrap;
+      font-size: 9.5px;
       font-weight: 700;
-      line-height: 16px;
-      height: 16px;
+      line-height: 12px;
+      padding: 0 4px;
       background: #1c3b47;
       color: #ffffff;
-      border-radius: 4px;
-      margin-bottom: 2px;
-      letter-spacing: -0.3px;
+      border-radius: 3px;
+      pointer-events: none;
     }
 
     .gutter-row {
@@ -514,7 +519,7 @@
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（同一 3×5 格內編號相同，有不同音時同格編號皆為黃色）"
+            placeholder="在這裡貼上或編輯任何數字譜（同一 3×5 格內數字對應編號，有不同音時同格編號皆為黃色）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -602,7 +607,6 @@
     const MAX_STEP = 4;
     const PER_PAGE = 36;
     const LINE_HEIGHT_PX = 22;
-    const PAGE_BADGE_HEIGHT_PX = 18;
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
@@ -639,19 +643,12 @@
       return coords;
     }
 
-    /**
-     * 解析譜面並回傳：
-     * - grids: 每個 3x5 格子的 Map
-     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
-     *   同一 3x5 格子所屬的所有行共用同一個 gridIndex 與 gridNumber；
-     *   若該 3x5 格子內出現超過 1 個不同音，該格所有行皆標記 isMultiNoteInGrid = true（黃色）。
-     */
     function analyzeScoreStructure(lines) {
       const grids = [];
       const lineMeta = [];
       const pageFirstLineIndices = [0];
 
-      const gridEntries = []; // { gridIndex, gridNumber, gridMap, distinctNotes, lineIndices }
+      const gridEntries = [];
       let currentEntry = null;
       let currentGroupCount = 0;
       let nextPageBadgeToShow = 1;
@@ -703,7 +700,10 @@
         }
 
         for (const cellKey of coords) {
-          currentEntry.gridMap.set(cellKey, { step: currentEntry.colorStep });
+          currentEntry.gridMap.set(cellKey, {
+            step: currentEntry.colorStep,
+            label: String(currentEntry.gridNumber)
+          });
           currentEntry.distinctNotes.add(cellKey);
         }
         currentEntry.lineIndices.push(lineIdx);
@@ -751,14 +751,7 @@
         }
       }
 
-      const lineTopOffsets = [];
-      let accOffset = 0;
-      for (let i = 0; i < lines.length; i++) {
-        lineTopOffsets.push(accOffset);
-        const meta = lineMeta[i];
-        const badgeExtra = meta && meta.pageStartBadge ? PAGE_BADGE_HEIGHT_PX : 0;
-        accOffset += LINE_HEIGHT_PX + badgeExtra;
-      }
+      const lineTopOffsets = lines.map((_, idx) => idx * LINE_HEIGHT_PX);
 
       return {
         grids,
@@ -872,7 +865,7 @@
           const entry = gridMap.get(`${r},${c}`);
           if (entry) {
             cell.classList.add(`step-${entry.step}`);
-            cell.textContent = String(entry.step);
+            cell.textContent = entry.label;
           }
           box.appendChild(cell);
         }
@@ -1143,7 +1136,7 @@
               if (entry) {
                 ctx.fillStyle = STEP_HEX[entry.step] || "#111111";
                 ctx.fillText(
-                  String(entry.step),
+                  entry.label,
                   x0 + (c + 0.5) * cellSize,
                   y0 + (r + 0.5) * cellSize + 1
                 );
