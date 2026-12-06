@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v10</title>
+  <title>光遇製譜 v11</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -375,6 +375,10 @@
       justify-content: space-between;
     }
 
+    .sheet-page.has-song-title {
+      padding-top: 28px;
+    }
+
     .sheet-page.is-hidden-page {
       display: none;
     }
@@ -385,7 +389,7 @@
       font-weight: 700;
       letter-spacing: 2px;
       color: var(--accent);
-      margin-bottom: 10px;
+      margin-bottom: 14px;
       line-height: 1.3;
     }
 
@@ -512,6 +516,10 @@
         page-break-after: always;
         break-after: page;
       }
+      .sheet-page.has-song-title,
+      .sheet-page.has-song-title.is-hidden-page {
+        padding-top: 28px;
+      }
       .sheet-page:last-child {
         page-break-after: auto;
         break-after: auto;
@@ -521,7 +529,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜</h1>
+    <h1>光遇製譜 v11</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -1229,6 +1237,9 @@
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const pageEl = document.createElement("section");
         pageEl.className = "sheet-page";
+        if (pageIdx === 0 && title) {
+          pageEl.classList.add("has-song-title");
+        }
         if (pageIdx !== currentPreviewPage) {
           pageEl.classList.add("is-hidden-page");
         }
@@ -1289,6 +1300,7 @@
 
     async function exportPagesAsPdf() {
       const title = document.getElementById("songTitleInput").value.trim() || "光遇方格譜";
+      const hasCustomTitle = Boolean(document.getElementById("songTitleInput").value.trim());
       const rawText = document.getElementById("scoreTextInput").value;
       const grids = parseScoreToGrids(rawText);
 
@@ -1306,7 +1318,7 @@
       const cellSize = boxW / 5;
       const boxH = cellSize * 3;
 
-      const topMargin = Math.round((3 / 21) * canvasW);
+      const defaultTopMargin = Math.round((3 / 21) * canvasW);
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const pageCanvas = document.createElement("canvas");
@@ -1317,12 +1329,14 @@
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvasW, canvasH);
 
+        const topMargin = pageIdx === 0 && hasCustomTitle ? 68 : defaultTopMargin;
+
         if (pageIdx === 0 && title) {
           ctx.fillStyle = "#1c3b47";
           ctx.font = "bold 36px 'Microsoft JhengHei', 'PingFang TC', sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(title, canvasW / 2, Math.max(36, topMargin - 34));
+          ctx.fillText(title, canvasW / 2, 36);
         }
 
         const start = pageIdx * PER_PAGE;
