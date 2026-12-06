@@ -17,7 +17,7 @@
       --c2: #d32f2f; /* 紅 = 2 */
       --c3: #1976d2; /* 藍 = 3 */
       --c4: #7b1fa2; /* 紫 = 4 */
-      --editor-line-height: 22px;
+      --editor-line-height: 24px;
       --editor-font-size: 13px;
       --editor-pad-y: 10px;
     }
@@ -117,7 +117,7 @@
       margin: 18px auto;
       padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 470px 1fr;
+      grid-template-columns: 490px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -161,7 +161,7 @@
 
     .editor-with-gutter {
       display: flex;
-      height: 280px;
+      height: 288px;
       border: 1px solid var(--border-ui);
       border-radius: 6px;
       overflow: hidden;
@@ -169,48 +169,49 @@
     }
 
     .line-number-gutter {
-      width: 62px;
+      width: 88px;
       flex-shrink: 0;
       background: #f1f5f9;
       border-right: 1px solid var(--border-ui);
-      padding: var(--editor-pad-y) 4px;
+      padding: var(--editor-pad-y) 5px;
       font-family: Consolas, "Courier New", monospace;
       font-size: 12px;
       color: #475569;
-      text-align: center;
       overflow: hidden;
       user-select: none;
     }
 
     .gutter-line-block {
-      position: relative;
       height: var(--editor-line-height);
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
+      gap: 4px;
     }
 
-    .gutter-page-badge {
-      position: absolute;
-      top: -11px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 2;
-      white-space: nowrap;
-      font-size: 9.5px;
+    .gutter-page-slot {
+      width: 44px;
+      flex-shrink: 0;
+      text-align: center;
+    }
+
+    .gutter-page-label {
+      display: inline-block;
+      font-size: 10px;
       font-weight: 700;
-      line-height: 12px;
+      line-height: 16px;
       padding: 0 4px;
       background: #1c3b47;
       color: #ffffff;
-      border-radius: 3px;
-      pointer-events: none;
+      border-radius: 4px;
+      white-space: nowrap;
     }
 
     .gutter-row {
-      width: 100%;
-      height: var(--editor-line-height);
-      line-height: var(--editor-line-height);
+      flex: 1;
+      height: 20px;
+      line-height: 20px;
+      text-align: center;
       font-weight: 700;
       border-radius: 4px;
     }
@@ -512,14 +513,14 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（換格就從 1 開始，同一格最高 4、超過換下一格從 1 開始；同格不同音則同格編號皆為黃色）
+          數字譜內容（連續相同音自動換行並換格；僅同格有不同音時編號為黃色；頁數固定在編號左邊）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（換格從 1 開始，超過 4 就換下一格從 1 開始）"
+            placeholder="在這裡貼上或編輯任何數字譜（連續同音自動換行並換格，同格超過 4 換下一格從 1 開始）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -539,7 +540,7 @@
         <span class="legend-item"><span class="dot c2"></span>紅 = 2</span>
         <span class="legend-item"><span class="dot c3"></span>藍 = 3</span>
         <span class="legend-item"><span class="dot c4"></span>紫 = 4</span>
-        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 同格黃色編號</span>
+        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 黃色編號</span>
       </div>
     </section>
 
@@ -606,7 +607,7 @@
 
     const MAX_STEP = 4;
     const PER_PAGE = 36;
-    const LINE_HEIGHT_PX = 22;
+    const LINE_HEIGHT_PX = 24;
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
@@ -617,7 +618,10 @@
     let currentPreviewPage = 0;
     let lastActiveGridIndex = 0;
 
-    function extractLineCoords(lineText) {
+    /**
+     * 擷取單行內的音符 tokens（含座標與正規化標籤），用於偵測「連續相同音符」與「格子座標」
+     */
+    function extractLineNoteTokens(lineText) {
       const normalized = lineText
         .replace(/̇/g, ".")
         .replace(/'/g, ".")
@@ -626,27 +630,83 @@
         .replace(/\(\d+\)/g, " ");
 
       const matchedNotes = normalized.match(/(?:[1-7iI]\.{0,2})/g) || [];
-      const coords = [];
-      const seen = new Set();
+      const tokens = [];
 
       for (const raw of matchedNotes) {
         const keyLabel = raw.replace(/I/g, "i");
         const coord = KEY_COORD_MAP[keyLabel];
         if (!coord) continue;
-        const cellKey = `${coord[0]},${coord[1]}`;
-        if (!seen.has(cellKey)) {
-          seen.add(cellKey);
-          coords.push(cellKey);
-        }
+        tokens.push({
+          keyLabel,
+          cellKey: `${coord[0]},${coord[1]}`
+        });
       }
 
+      return tokens;
+    }
+
+    function extractLineCoords(lineText) {
+      const tokens = extractLineNoteTokens(lineText);
+      const coords = [];
+      const seen = new Set();
+
+      for (const tk of tokens) {
+        if (!seen.has(tk.cellKey)) {
+          seen.add(tk.cellKey);
+          coords.push(tk.cellKey);
+        }
+      }
       return coords;
+    }
+
+    /**
+     * 若某行出現「連續相同的音符」（例如 3333333），自動拆分為多行並每次換到下一個 3x5 格子
+     */
+    function expandConsecutiveSameNotesInText(rawText, caretPos) {
+      const lines = rawText.split(/\r?\n/);
+      const expandedLines = [];
+      let newCaret = caretPos;
+      let changed = false;
+
+      let rawCursor = 0;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const lineStart = rawCursor;
+        const lineEnd = lineStart + line.length;
+
+        const tokens = extractLineNoteTokens(line);
+        const hasConsecutiveSame =
+          tokens.length > 1 &&
+          tokens.every((t) => t.keyLabel === tokens[0].keyLabel);
+
+        if (hasConsecutiveSame) {
+          const splitParts = tokens.map((t) => t.keyLabel);
+          expandedLines.push(...splitParts);
+          changed = true;
+
+          if (caretPos >= lineStart && caretPos <= lineEnd) {
+            const joinedStr = splitParts.join("\n");
+            newCaret = lineStart + joinedStr.length;
+          }
+        } else {
+          expandedLines.push(line);
+        }
+
+        rawCursor = lineEnd + 1;
+      }
+
+      return {
+        changed,
+        text: expandedLines.join("\n"),
+        caret: newCaret
+      };
     }
 
     /**
      * 解析譜面並回傳：
      * - grids: 每個 3x5 格子的 Map（換格就從 1 開始；同一格內數字最高為 4，超過就換下一格從 1 開始）
-     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
+     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge, forceNewGridForLine }
      * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
      * - lineTopOffsets: 每一行在編號欄中的 y 座標
      */
@@ -684,7 +744,9 @@
       }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        const tokens = extractLineNoteTokens(lines[lineIdx]);
         const coords = extractLineCoords(lines[lineIdx]);
+
         if (coords.length === 0) {
           lineMeta.push({
             gridIndex: null,
@@ -695,13 +757,16 @@
           continue;
         }
 
-        if (!currentEntry) {
-          startNewGrid(lineIdx);
-        }
+        const isSingleRepeatedNoteLine =
+          tokens.length > 1 && tokens.every((t) => t.keyLabel === tokens[0].keyLabel);
 
-        const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
-        if (isOccupied || currentStep > MAX_STEP) {
+        if (!currentEntry || isSingleRepeatedNoteLine) {
           startNewGrid(lineIdx);
+        } else {
+          const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
+          if (isOccupied || currentStep > MAX_STEP) {
+            startNewGrid(lineIdx);
+          }
         }
 
         for (const cellKey of coords) {
@@ -712,7 +777,13 @@
           currentEntry.distinctNotes.add(cellKey);
         }
         currentEntry.lineIndices.push(lineIdx);
-        currentStep += 1;
+
+        if (isSingleRepeatedNoteLine) {
+          // 單一重複音符獨立成格，下一行強制換格
+          currentStep = MAX_STEP + 1;
+        } else {
+          currentStep += 1;
+        }
       }
 
       const lineGridMap = new Map();
@@ -785,12 +856,15 @@
         const blockEl = document.createElement("div");
         blockEl.className = "gutter-line-block";
 
+        const pageSlotEl = document.createElement("div");
+        pageSlotEl.className = "gutter-page-slot";
         if (meta.pageStartBadge) {
-          const badgeEl = document.createElement("div");
-          badgeEl.className = "gutter-page-badge";
+          const badgeEl = document.createElement("span");
+          badgeEl.className = "gutter-page-label";
           badgeEl.textContent = `第${meta.pageStartBadge}頁`;
-          blockEl.appendChild(badgeEl);
+          pageSlotEl.appendChild(badgeEl);
         }
+        blockEl.appendChild(pageSlotEl);
 
         const rowEl = document.createElement("div");
         rowEl.className = "gutter-row";
@@ -954,6 +1028,16 @@
 
     function handleScoreInput() {
       const ta = document.getElementById("scoreTextInput");
+      const caretBefore = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
+      const expanded = expandConsecutiveSameNotesInText(ta.value, caretBefore);
+
+      if (expanded.changed) {
+        const prevScrollTop = ta.scrollTop;
+        ta.value = expanded.text;
+        ta.setSelectionRange(expanded.caret, expanded.caret);
+        ta.scrollTop = prevScrollTop;
+      }
+
       const lines = ta.value.split(/\r?\n/);
       const { lineMeta, pageFirstLineIndices, lineTopOffsets } = analyzeScoreStructure(lines);
 
