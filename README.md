@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v4</title>
+  <title>光遇製譜 v5</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -276,6 +276,17 @@
     .dot.c4 { background: var(--c4); }
     .dot.yellow-alert { background: #eab308; }
 
+    .note-rule-comment {
+      margin-top: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent);
+      background: #eef5fa;
+      border-left: 3px solid #2e86de;
+      padding: 6px 10px;
+      border-radius: 4px;
+    }
+
     .preview-column {
       display: flex;
       flex-direction: column;
@@ -498,7 +509,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v4</h1>
+    <h1>光遇製譜 v5</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -525,13 +536,14 @@
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="輸入 0 直接過一個 3×5 格子且保持空白；其餘同格超過 4 換下一格從 1 開始"
+            placeholder="輸入 0 直接過一個 3×5 格子且保持空白；同格按的順序為1-2-3-4 數字一樣則一起按"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
             onscroll="syncGutterScroll()"
           ></textarea>
         </div>
+        <div class="note-rule-comment">註解：同格按的順序為1-2-3-4 數字一樣則一起按</div>
       </div>
 
       <div class="field-row">
@@ -610,6 +622,7 @@
   </div>
 
   <script id="core-logic">
+    // 註解：同格按的順序為1-2-3-4 數字一樣則一起按
     const KEY_COORD_MAP = {
       "1": [0, 0], "2": [0, 1], "3": [0, 2], "4": [0, 3], "5": [0, 4],
       "6": [1, 0], "7": [1, 1], "i": [1, 2], "1.": [1, 2], "2.": [1, 3], "3.": [1, 4],
@@ -786,6 +799,7 @@
 
     /**
      * 解析譜面並回傳：
+     * - 註解：同格按的順序為1-2-3-4 數字一樣則一起按
      * - grids: 每個 3x5 格子的 Map（輸入 0 直接過一個 3x5 格子且保持空白；換格就從 1 開始；同格最高 4）
      * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
      * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
@@ -854,6 +868,7 @@
           }
         }
 
+        // 同格按的順序為1-2-3-4 數字一樣則一起按
         for (const cellKey of coords) {
           currentEntry.gridMap.set(cellKey, {
             step: currentStep,
