@@ -54,7 +54,7 @@
       gap: 8px;
     }
 
-    button, input[type="text"], input[type="email"], input[type="password"] {
+    button, input[type="text"], input[type="email"], input[type="password"], input[type="number"] {
       font-family: inherit;
       font-size: 14px;
       border-radius: 6px;
@@ -70,8 +70,13 @@
       transition: background 0.15s ease;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background: #eef2f6;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     button.primary {
@@ -80,7 +85,7 @@
       color: #fff;
     }
 
-    button.primary:hover {
+    button.primary:hover:not(:disabled) {
       background: #1f6fc2;
     }
 
@@ -90,7 +95,7 @@
       color: #fff;
     }
 
-    button.pdf-btn:hover {
+    button.pdf-btn:hover:not(:disabled) {
       background: #166638;
     }
 
@@ -100,7 +105,7 @@
       color: #fff;
     }
 
-    button.dev-btn:hover {
+    button.dev-btn:hover:not(:disabled) {
       background: #d68910;
     }
 
@@ -193,7 +198,64 @@
     .dot.c3 { background: var(--c3); }
     .dot.c4 { background: var(--c4); }
 
+    .preview-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .pager-bar {
+      width: 100%;
+      max-width: 794px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-ui);
+      border-radius: 10px;
+      padding: 10px 16px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pager-center {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .pager-status {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .page-jump-input {
+      width: 74px;
+      text-align: center;
+      padding: 6px 8px;
+      font-weight: 600;
+    }
+
+    .pager-error {
+      width: 100%;
+      text-align: center;
+      color: #c0392b;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .pager-error.visible {
+      display: block;
+    }
+
     .preview-container {
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -210,6 +272,10 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+    }
+
+    .sheet-page.is-hidden-page {
+      display: none;
     }
 
     .song-title-header {
@@ -229,6 +295,7 @@
       align-items: center;
     }
 
+    /* 3列 x 5欄，每格為正方形 -> 整體寬高比為 5 / 3 */
     .measure-box {
       width: 100%;
       aspect-ratio: 5 / 3;
@@ -317,7 +384,7 @@
       body {
         background: #fff;
       }
-      header.topbar, .input-panel, .modal-backdrop {
+      header.topbar, .input-panel, .pager-bar, .modal-backdrop {
         display: none !important;
       }
       .workspace {
@@ -329,7 +396,9 @@
       .preview-container {
         gap: 0;
       }
-      .sheet-page {
+      .sheet-page,
+      .sheet-page.is-hidden-page {
+        display: flex !important;
         width: 100%;
         min-height: 100vh;
         border: none;
@@ -348,7 +417,7 @@
   <header class="topbar">
     <h1>光遇製譜</h1>
     <div class="toolbar-group">
-      <button class="primary" onclick="renderAll()">更新預覽</button>
+      <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
       <button onclick="window.print()">列印頁面</button>
       <button class="dev-btn" onclick="openDevModal()">開發者登入 / 修改程式碼</button>
@@ -361,14 +430,14 @@
 
       <div class="field-row">
         <label for="songTitleInput">歌名（僅顯示於第 1 頁正上方）</label>
-        <input id="songTitleInput" type="text" value="" placeholder="輸入歌名（可留白）" oninput="renderAll()" />
+        <input id="songTitleInput" type="text" value="" placeholder="輸入歌名（可留白）" oninput="renderAll({ followActive: false })" />
       </div>
 
       <div class="field-row">
         <label for="scoreTextInput">
           數字譜內容（同一行內未按 Enter 皆視為和弦、不換數字；按 Enter 換行才換下一個數字 1→2→3→4；若格位被占用或超過 4 則換下一個 3×5 方格）
         </label>
-        <textarea id="scoreTextInput" class="score-input" placeholder="在這裡貼上或編輯任何數字譜（同一行視為和弦，按 Enter 換行才換數字）" oninput="renderAll()"></textarea>
+        <textarea id="scoreTextInput" class="score-input" placeholder="在這裡貼上或編輯任何數字譜（同一行視為和弦，按 Enter 換行才換數字）" oninput="handleScoreInput()" onclick="syncPageToCaret()" onkeyup="syncPageToCaret()"></textarea>
       </div>
 
       <div class="field-row">
@@ -385,7 +454,29 @@
       </div>
     </section>
 
-    <section class="preview-container" id="previewContainer"></section>
+    <section class="preview-column" id="previewColumn">
+      <div class="pager-bar">
+        <button type="button" id="prevPageBtn" onclick="changePage(-1)">上一頁</button>
+        <div class="pager-center">
+          <span class="pager-status" id="pagerStatus">第 1 / 1 頁</span>
+          <input
+            type="number"
+            id="pageJumpInput"
+            class="page-jump-input"
+            min="1"
+            max="1"
+            step="1"
+            value="1"
+            aria-label="輸入頁碼"
+            onkeydown="if (event.key === 'Enter') { event.preventDefault(); jumpToInputPage(); }"
+          />
+          <button type="button" class="primary" onclick="jumpToInputPage()">跳轉</button>
+        </div>
+        <button type="button" id="nextPageBtn" onclick="changePage(1)">下一頁</button>
+        <div class="pager-error" id="pagerErrorMsg"></div>
+      </div>
+      <div class="preview-container" id="previewContainer"></div>
+    </section>
   </main>
 
   <div class="modal-backdrop" id="devModal">
@@ -425,12 +516,16 @@
     };
 
     const MAX_STEP = 4;
+    const PER_PAGE = 36;
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
       pass: "AsA98716",
       redirectUrl: "https://github.com/hong716987/-/blob/main/README.md"
     };
+
+    let currentPreviewPage = 0;
+    let lastActiveGridIndex = 0;
 
     function extractLineCoords(lineText) {
       const normalized = lineText
@@ -458,8 +553,7 @@
       return coords;
     }
 
-    function parseScoreToGrids(rawText) {
-      const lines = rawText.split(/\r?\n/);
+    function buildGridsFromLines(lines) {
       const grids = [];
       let currentGrid = new Map();
       let currentStep = 1;
@@ -492,6 +586,24 @@
       return grids;
     }
 
+    function parseScoreToGrids(rawText) {
+      return buildGridsFromLines(rawText.split(/\r?\n/));
+    }
+
+    function getTotalPages() {
+      const rawText = document.getElementById("scoreTextInput").value;
+      const grids = parseScoreToGrids(rawText);
+      return Math.max(1, Math.ceil(grids.length / PER_PAGE));
+    }
+
+    function getActiveGridIndex(textarea) {
+      const fullText = textarea.value;
+      const caretPos = typeof textarea.selectionStart === "number" ? textarea.selectionStart : fullText.length;
+      const textBeforeCaret = fullText.slice(0, caretPos);
+      const gridsBeforeCaret = buildGridsFromLines(textBeforeCaret.split(/\r?\n/));
+      return Math.max(0, gridsBeforeCaret.length - 1);
+    }
+
     function createMeasureElement(gridMap) {
       const box = document.createElement("div");
       box.className = "measure-box";
@@ -512,20 +624,124 @@
       return box;
     }
 
-    function renderAll() {
+    function showPagerError(message) {
+      const errEl = document.getElementById("pagerErrorMsg");
+      if (!message) {
+        errEl.textContent = "";
+        errEl.classList.remove("visible");
+      } else {
+        errEl.textContent = message;
+        errEl.classList.add("visible");
+      }
+    }
+
+    function updatePagerControls(totalPages) {
+      const prevBtn = document.getElementById("prevPageBtn");
+      const nextBtn = document.getElementById("nextPageBtn");
+      const statusEl = document.getElementById("pagerStatus");
+      const jumpInput = document.getElementById("pageJumpInput");
+
+      statusEl.textContent = `第 ${currentPreviewPage + 1} / ${totalPages} 頁`;
+      prevBtn.disabled = currentPreviewPage <= 0;
+      nextBtn.disabled = currentPreviewPage >= totalPages - 1;
+
+      jumpInput.min = "1";
+      jumpInput.max = String(totalPages);
+      jumpInput.value = String(currentPreviewPage + 1);
+    }
+
+    function changePage(delta) {
+      const totalPages = getTotalPages();
+      const nextPage = Math.min(totalPages - 1, Math.max(0, currentPreviewPage + delta));
+
+      showPagerError("");
+      if (nextPage !== currentPreviewPage) {
+        currentPreviewPage = nextPage;
+        renderAll({ followActive: false, scrollToPreview: false });
+      }
+    }
+
+    function jumpToInputPage() {
+      const totalPages = getTotalPages();
+      const jumpInput = document.getElementById("pageJumpInput");
+      const rawVal = jumpInput.value.trim();
+
+      if (!/^\d+$/.test(rawVal)) {
+        showPagerError(`請輸入 1 到 ${totalPages} 之間的正整數頁碼。`);
+        jumpInput.value = String(currentPreviewPage + 1);
+        return;
+      }
+
+      const targetOneBased = Number(rawVal);
+
+      if (targetOneBased <= 0) {
+        showPagerError("頁碼不能為 0 或小於 0，請輸入 1 以上的頁碼。");
+        jumpInput.value = String(currentPreviewPage + 1);
+        return;
+      }
+
+      if (targetOneBased > totalPages) {
+        showPagerError(`輸入的頁碼（${targetOneBased}）超過當前總頁數（${totalPages} 頁）。`);
+        jumpInput.value = String(currentPreviewPage + 1);
+        return;
+      }
+
+      showPagerError("");
+      currentPreviewPage = targetOneBased - 1;
+      renderAll({ followActive: false, scrollToPreview: false });
+    }
+
+    function handleScoreInput() {
+      const ta = document.getElementById("scoreTextInput");
+      const activeGridIdx = getActiveGridIndex(ta);
+      const activePageIdx = Math.floor(activeGridIdx / PER_PAGE);
+      const prevPageIdx = Math.floor(lastActiveGridIndex / PER_PAGE);
+      const movedToNewPage = activePageIdx !== prevPageIdx;
+
+      showPagerError("");
+      lastActiveGridIndex = activeGridIdx;
+      renderAll({
+        followActive: movedToNewPage,
+        targetPage: activePageIdx,
+        scrollToPreview: movedToNewPage
+      });
+    }
+
+    function syncPageToCaret() {
+      const ta = document.getElementById("scoreTextInput");
+      const activeGridIdx = getActiveGridIndex(ta);
+      const activePageIdx = Math.floor(activeGridIdx / PER_PAGE);
+      lastActiveGridIndex = activeGridIdx;
+
+      if (activePageIdx !== currentPreviewPage) {
+        showPagerError("");
+        currentPreviewPage = activePageIdx;
+        renderAll({ followActive: false, scrollToPreview: false });
+      }
+    }
+
+    function renderAll(options = {}) {
+      const { followActive = false, targetPage = null, scrollToPreview = false } = options;
       const container = document.getElementById("previewContainer");
       const title = document.getElementById("songTitleInput").value.trim();
       const rawText = document.getElementById("scoreTextInput").value;
       const grids = parseScoreToGrids(rawText);
+      const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
 
-      const perPage = 36;
-      const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
+      if (followActive && typeof targetPage === "number") {
+        currentPreviewPage = Math.min(totalPages - 1, Math.max(0, targetPage));
+      } else if (currentPreviewPage >= totalPages) {
+        currentPreviewPage = totalPages - 1;
+      }
 
       container.innerHTML = "";
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const pageEl = document.createElement("section");
         pageEl.className = "sheet-page";
+        if (pageIdx !== currentPreviewPage) {
+          pageEl.classList.add("is-hidden-page");
+        }
 
         const titleEl = document.createElement("div");
         titleEl.className = "song-title-header";
@@ -535,10 +751,10 @@
         const gridEl = document.createElement("div");
         gridEl.className = "grid-6x6";
 
-        const start = pageIdx * perPage;
-        const pageItems = grids.slice(start, start + perPage);
+        const start = pageIdx * PER_PAGE;
+        const pageItems = grids.slice(start, start + PER_PAGE);
 
-        for (let i = 0; i < perPage; i++) {
+        for (let i = 0; i < PER_PAGE; i++) {
           if (i < pageItems.length) {
             gridEl.appendChild(createMeasureElement(pageItems[i]));
           } else {
@@ -555,11 +771,20 @@
 
         container.appendChild(pageEl);
       }
+
+      updatePagerControls(totalPages);
+
+      if (scrollToPreview) {
+        document.getElementById("previewColumn").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     }
 
     function clearScore() {
       document.getElementById("scoreTextInput").value = "";
-      renderAll();
+      currentPreviewPage = 0;
+      lastActiveGridIndex = 0;
+      showPagerError("");
+      renderAll({ followActive: true, targetPage: 0, scrollToPreview: false });
     }
 
     async function exportPagesAsPdf() {
@@ -567,8 +792,7 @@
       const rawText = document.getElementById("scoreTextInput").value;
       const grids = parseScoreToGrids(rawText);
 
-      const perPage = 36;
-      const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
+      const totalPages = Math.max(1, Math.ceil(grids.length / PER_PAGE));
 
       const canvasW = 1240;
       const canvasH = 1754;
@@ -602,10 +826,10 @@
         const totalGridH = boxH * 6 + gap * 5;
         const topMargin = Math.max(115, (canvasH - totalGridH) / 2);
 
-        const start = pageIdx * perPage;
-        const pageItems = grids.slice(start, start + perPage);
+        const start = pageIdx * PER_PAGE;
+        const pageItems = grids.slice(start, start + PER_PAGE);
 
-        for (let i = 0; i < perPage; i++) {
+        for (let i = 0; i < PER_PAGE; i++) {
           const rGrid = Math.floor(i / 6);
           const cGrid = i % 6;
           const x0 = sideMargin + cGrid * (boxW + gap);
