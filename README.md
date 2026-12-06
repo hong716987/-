@@ -507,14 +507,14 @@
 
       <div class="field-row">
         <label for="scoreTextInput">
-          數字譜內容（編號 1～36 循環；換頁顯示頁數標記；同一 3×5 格內有不同音則編號轉黃色，換格恢復）
+          數字譜內容（同格編號數字一致；同格有不同音則同格編號皆為黃色標記；換頁顯示頁數標記）
         </label>
         <div class="editor-with-gutter">
           <div id="lineNumberGutter" class="line-number-gutter" aria-hidden="true"></div>
           <textarea
             id="scoreTextInput"
             class="score-input"
-            placeholder="在這裡貼上或編輯任何數字譜（同一行視為和弦，按 Enter 換行才換數字）"
+            placeholder="在這裡貼上或編輯任何數字譜（同一 3×5 格內編號相同，有不同音時同格編號皆為黃色）"
             oninput="handleScoreInput()"
             onclick="syncPageToCaret()"
             onkeyup="syncPageToCaret()"
@@ -534,7 +534,7 @@
         <span class="legend-item"><span class="dot c2"></span>紅 = 2</span>
         <span class="legend-item"><span class="dot c3"></span>藍 = 3</span>
         <span class="legend-item"><span class="dot c4"></span>紫 = 4</span>
-        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 黃色編號</span>
+        <span class="legend-item"><span class="dot yellow-alert"></span>同格不同音 = 同格黃色編號</span>
       </div>
     </section>
 
@@ -642,79 +642,113 @@
     /**
      * 解析譜面並回傳：
      * - grids: 每個 3x5 格子的 Map
-     * - gridDistinctNotes: 每個 3x5 格子內出現過的不同音（座標鍵）集合
-     * - lineMeta: 每一行的 { gridIndex, isMultiNoteInGrid, pageStartBadge }
-     * - pageFirstLineIndices: 每一頁第一個 3x5 格子最早出現的文字行索引
-     * - lineTopOffsets: 每一行在編號欄中的累積 y 座標（含頁數標記高度），供精準捲動跳轉
+     * - lineMeta: 每一行的 { gridIndex, gridNumber, isMultiNoteInGrid, pageStartBadge }
+     *   同一 3x5 格子所屬的所有行共用同一個 gridIndex 與 gridNumber；
+     *   若該 3x5 格子內出現超過 1 個不同音，該格所有行皆標記 isMultiNoteInGrid = true（黃色）。
      */
     function analyzeScoreStructure(lines) {
       const grids = [];
-      const gridDistinctNotes = [];
       const lineMeta = [];
       const pageFirstLineIndices = [0];
 
-      let currentGrid = new Map();
-      let currentDistinctNotes = new Set();
-      let currentStep = 1;
+      const gridEntries = []; // { gridIndex, gridNumber, gridMap, distinctNotes, lineIndices }
+      let currentEntry = null;
+      let currentGroupCount = 0;
       let nextPageBadgeToShow = 1;
+
+      function startNewGrid(lineIdx) {
+        if (currentEntry) {
+          const completedCount = gridEntries.length;
+          if (completedCount % PER_PAGE === 0) {
+            const newPageIdx = Math.floor(completedCount / PER_PAGE);
+            if (pageFirstLineIndices[newPageIdx] === undefined) {
+              pageFirstLineIndices[newPageIdx] = lineIdx;
+            }
+          }
+        }
+        const gridIndex = gridEntries.length;
+        const gridNumber = (gridIndex % PER_PAGE) + 1;
+        const colorStep = (gridIndex % MAX_STEP) + 1;
+        currentEntry = {
+          gridIndex,
+          gridNumber,
+          colorStep,
+          gridMap: new Map(),
+          distinctNotes: new Set(),
+          lineIndices: []
+        };
+        gridEntries.push(currentEntry);
+        currentGroupCount = 0;
+      }
 
       for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
         const coords = extractLineCoords(lines[lineIdx]);
         if (coords.length === 0) {
           lineMeta.push({
             gridIndex: null,
+            gridNumber: null,
             isMultiNoteInGrid: false,
             pageStartBadge: null
           });
           continue;
         }
 
-        const isOccupied = coords.some((cellKey) => currentGrid.has(cellKey));
+        if (!currentEntry) {
+          startNewGrid(lineIdx);
+        }
 
-        if (isOccupied || currentStep > MAX_STEP) {
-          if (currentGrid.size > 0) {
-            grids.push(currentGrid);
-            gridDistinctNotes.push(currentDistinctNotes);
-            const completedCount = grids.length;
-            if (completedCount % PER_PAGE === 0) {
-              const newPageIdx = Math.floor(completedCount / PER_PAGE);
-              if (pageFirstLineIndices[newPageIdx] === undefined) {
-                pageFirstLineIndices[newPageIdx] = lineIdx;
-              }
-            }
-          }
-          currentGrid = new Map();
-          currentDistinctNotes = new Set();
-          currentStep = 1;
+        const isOccupied = coords.some((cellKey) => currentEntry.gridMap.has(cellKey));
+        if (isOccupied || currentGroupCount >= MAX_STEP) {
+          startNewGrid(lineIdx);
         }
 
         for (const cellKey of coords) {
-          currentGrid.set(cellKey, { step: currentStep });
-          currentDistinctNotes.add(cellKey);
+          currentEntry.gridMap.set(cellKey, { step: currentEntry.colorStep });
+          currentEntry.distinctNotes.add(cellKey);
+        }
+        currentEntry.lineIndices.push(lineIdx);
+        currentGroupCount += 1;
+      }
+
+      const lineGridMap = new Map();
+      const lineNumberMap = new Map();
+      const lineMultiMap = new Map();
+      const lineBadgeMap = new Map();
+
+      for (const entry of gridEntries) {
+        const isMulti = entry.distinctNotes.size > 1;
+        const gridPageIdx = Math.floor(entry.gridIndex / PER_PAGE) + 1;
+
+        for (const lIdx of entry.lineIndices) {
+          lineGridMap.set(lIdx, entry.gridIndex);
+          lineNumberMap.set(lIdx, entry.gridNumber);
+          lineMultiMap.set(lIdx, isMulti);
         }
 
-        const activeGridIdx = grids.length;
-        const gridPageIdx = Math.floor(activeGridIdx / PER_PAGE) + 1;
-        let pageStartBadge = null;
-        if (gridPageIdx >= nextPageBadgeToShow) {
-          pageStartBadge = gridPageIdx;
+        if (entry.lineIndices.length > 0 && gridPageIdx >= nextPageBadgeToShow) {
+          lineBadgeMap.set(entry.lineIndices[0], gridPageIdx);
           nextPageBadgeToShow = gridPageIdx + 1;
         }
 
-        const isMultiNoteInGrid = currentDistinctNotes.size > 1;
-
-        lineMeta.push({
-          gridIndex: activeGridIdx,
-          isMultiNoteInGrid,
-          pageStartBadge
-        });
-
-        currentStep += 1;
+        grids.push(entry.gridMap);
       }
 
-      if (currentGrid.size > 0) {
-        grids.push(currentGrid);
-        gridDistinctNotes.push(currentDistinctNotes);
+      for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+        if (lineGridMap.has(lineIdx)) {
+          lineMeta.push({
+            gridIndex: lineGridMap.get(lineIdx),
+            gridNumber: lineNumberMap.get(lineIdx),
+            isMultiNoteInGrid: Boolean(lineMultiMap.get(lineIdx)),
+            pageStartBadge: lineBadgeMap.get(lineIdx) || null
+          });
+        } else {
+          lineMeta.push({
+            gridIndex: null,
+            gridNumber: null,
+            isMultiNoteInGrid: false,
+            pageStartBadge: null
+          });
+        }
       }
 
       const lineTopOffsets = [];
@@ -728,7 +762,6 @@
 
       return {
         grids,
-        gridDistinctNotes,
         lineMeta,
         pageFirstLineIndices,
         lineTopOffsets
@@ -739,18 +772,18 @@
       return analyzeScoreStructure(rawText.split(/\r?\n/)).grids;
     }
 
-    /**
-     * 渲染左側 1～36 循環編號欄：
-     * - 換頁時在該頁首行上方顯示「第 X 頁」標記
-     * - 同一個 3x5 格子內若有不同音，編號轉為黃色，直到換到下一個 3x5 格子才恢復原色
-     */
     function renderLineNumberGutter(lines, lineMeta) {
       const gutter = document.getElementById("lineNumberGutter");
       if (!gutter) return;
 
       gutter.innerHTML = "";
       for (let i = 0; i < lines.length; i++) {
-        const meta = lineMeta[i] || { gridIndex: null, isMultiNoteInGrid: false, pageStartBadge: null };
+        const meta = lineMeta[i] || {
+          gridIndex: null,
+          gridNumber: null,
+          isMultiNoteInGrid: false,
+          pageStartBadge: null
+        };
         const blockEl = document.createElement("div");
         blockEl.className = "gutter-line-block";
 
@@ -764,9 +797,8 @@
         const rowEl = document.createElement("div");
         rowEl.className = "gutter-row";
 
-        if (typeof meta.gridIndex === "number") {
-          const badgeNum = (meta.gridIndex % PER_PAGE) + 1;
-          rowEl.textContent = String(badgeNum);
+        if (typeof meta.gridNumber === "number") {
+          rowEl.textContent = String(meta.gridNumber);
           rowEl.classList.add("has-slot");
           if (meta.isMultiNoteInGrid) {
             rowEl.classList.add("multi-note");
@@ -790,9 +822,6 @@
       }
     }
 
-    /**
-     * 翻頁或跳轉到指定頁碼時，將輸入欄捲動至該頁對應位置並移動游標至該頁首行
-     */
     function scrollEditorToPage(pageIdx, pageFirstLineIndices, lineTopOffsets = []) {
       const ta = document.getElementById("scoreTextInput");
       if (!ta) return;
