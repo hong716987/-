@@ -367,7 +367,7 @@
       background: #fff;
       border-radius: 10px;
       width: 100%;
-      max-width: 900px;
+      max-width: 480px;
       max-height: 90vh;
       overflow-y: auto;
       padding: 20px;
@@ -386,19 +386,6 @@
     .modal-header h3 {
       margin: 0;
       font-size: 17px;
-    }
-
-    .code-editor {
-      width: 100%;
-      min-height: 400px;
-      font-family: Consolas, "Courier New", monospace;
-      font-size: 12.5px;
-      line-height: 1.45;
-      padding: 12px;
-      border: 1px solid var(--border-ui);
-      border-radius: 6px;
-      background: #0f172a;
-      color: #e2e8f0;
     }
 
     @media print {
@@ -508,20 +495,8 @@
           <label for="devPassword">密碼</label>
           <input id="devPassword" type="password" style="width: 100%;" placeholder="請輸入開發者密碼" />
         </div>
-        <button class="primary" onclick="verifyDevLogin()">登入驗證</button>
+        <button class="primary" onclick="verifyDevLogin()">登入驗證並前往 GitHub</button>
         <p id="devLoginError" style="color: #c0392b; font-size: 13px; margin-top: 8px;"></p>
-      </div>
-
-      <div id="devCodePanel" style="display: none;">
-        <div class="field-row">
-          <label for="codeEditorArea">完整網頁程式碼編輯器（包含 HTML、CSS、JavaScript，套用後即時更新）</label>
-          <textarea id="codeEditorArea" class="code-editor"></textarea>
-        </div>
-        <div class="toolbar-group">
-          <button class="primary" onclick="applyFullHtmlCode()">套用整份程式碼並重新渲染</button>
-          <button onclick="downloadFullHtml()">下載完整 .html 檔</button>
-        </div>
-        <p id="devStatusMsg" style="color: #1e8449; font-size: 13px; margin-top: 8px;"></p>
       </div>
     </div>
   </div>
@@ -548,12 +523,12 @@
     };
 
     const MAX_STEP = 4;
-    let isDevAuthenticated = false;
-    let uploadedPhotos = []; // { name, previewUrl, file }
+    let uploadedPhotos = [];
 
     const DEV_AUTH = {
       account: "hong716.bo@gmail.com",
-      pass: "AsA98716"
+      pass: "AsA98716",
+      redirectUrl: "https://github.com/hong716987/-/blob/main/README.md"
     };
 
     function tokenizeUniversalScore(rawText) {
@@ -592,13 +567,6 @@
       return expandedTokens;
     }
 
-    /**
-     * 通用轉換核心：
-     * - 每個 3x5 小格最多只放一個數字（1=黑, 2=紅, 3=藍, 4=紫）。
-     * - 依序將音符（或同拍和弦）放入目前 3x5 方格：
-     *   未占用格位且順序 <= 4 則填入目前 step（1→2→3→4），step + 1；
-     *   若對應格位已被占用或順序已超過 4，則換到下一個 3x5 方格從 step = 1（黑）重新放入。
-     */
     function parseScoreToGrids(rawText) {
       const tokens = tokenizeUniversalScore(rawText);
       const grids = [];
@@ -671,7 +639,7 @@
       const rawText = document.getElementById("scoreTextInput").value;
       const grids = parseScoreToGrids(rawText);
 
-      const perPage = 36; // 6 x 6
+      const perPage = 36;
       const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
 
       container.innerHTML = "";
@@ -781,10 +749,6 @@
       });
     }
 
-    /**
-     * 依照片排列順序分析每張圖片的音符區塊並串接至數字譜輸入框
-     * （不塞入假占位音符，並保留使用者在輸入框手動編輯的內容）
-     */
     async function extractNotesFromUploadedPhotos() {
       if (!uploadedPhotos.length) {
         updatePhotoStatus("請先選擇至少一張照片。");
@@ -831,7 +795,6 @@
           const cellH = sampleH / rows;
           const detected = [];
 
-          // 依列（由上到下）與欄（由左到右）偵測深色／高對比音符筆畫
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
               let darkCount = 0;
@@ -1095,15 +1058,8 @@
     function openDevModal() {
       document.getElementById("devModal").classList.add("open");
       document.getElementById("devLoginError").textContent = "";
-      document.getElementById("devStatusMsg").textContent = "";
-
-      if (isDevAuthenticated) {
-        showCodeEditor();
-      } else {
-        document.getElementById("devModalTitle").textContent = "開發者權限登入";
-        document.getElementById("devLoginForm").style.display = "block";
-        document.getElementById("devCodePanel").style.display = "none";
-      }
+      document.getElementById("devEmail").value = "";
+      document.getElementById("devPassword").value = "";
     }
 
     function closeDevModal() {
@@ -1115,46 +1071,10 @@
       const pwd = document.getElementById("devPassword").value;
 
       if (acc === DEV_AUTH.account && pwd === DEV_AUTH.pass) {
-        isDevAuthenticated = true;
-        showCodeEditor();
+        window.location.href = DEV_AUTH.redirectUrl;
       } else {
-        document.getElementById("devLoginError").textContent = "帳號或密碼錯誤，無法開啟程式碼修改權限。";
+        document.getElementById("devLoginError").textContent = "帳號或密碼錯誤，無法跳轉。";
       }
-    }
-
-    function getCompleteDocumentSource() {
-      return `<!DOCTYPE html>\n${document.documentElement.outerHTML}`;
-    }
-
-    function showCodeEditor() {
-      document.getElementById("devModalTitle").textContent = "開發者完整程式碼編輯器（已授權）";
-      document.getElementById("devLoginForm").style.display = "none";
-      document.getElementById("devCodePanel").style.display = "block";
-      document.getElementById("codeEditorArea").value = getCompleteDocumentSource();
-    }
-
-    function applyFullHtmlCode() {
-      const fullSource = document.getElementById("codeEditorArea").value;
-      try {
-        document.open();
-        document.write(fullSource);
-        document.close();
-      } catch (err) {
-        const statusEl = document.getElementById("devStatusMsg");
-        statusEl.style.color = "#c0392b";
-        statusEl.textContent = "套用失敗：" + err.message;
-      }
-    }
-
-    function downloadFullHtml() {
-      const fullSource = document.getElementById("codeEditorArea").value;
-      const blob = new Blob([fullSource], { type: "text/html;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sky_universal_grid_converter.html";
-      a.click();
-      URL.revokeObjectURL(url);
     }
 
     buildKeypad();
