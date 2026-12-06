@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 第一版</title>
+  <title>光遇製譜 v7</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -26,14 +26,18 @@
       box-sizing: border-box;
     }
 
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
       font-family: "Microsoft JhengHei", "PingFang TC", system-ui, -apple-system, sans-serif;
       background: var(--bg-app);
       color: var(--text-main);
     }
 
     header.topbar {
+      width: 100%;
       background: var(--accent);
       color: #fff;
       padding: 12px 20px;
@@ -113,22 +117,24 @@
     }
 
     .workspace {
-      max-width: 1400px;
+      width: 100%;
+      max-width: 1360px;
       margin: 18px auto;
       padding: 0 16px 36px;
       display: grid;
-      grid-template-columns: 490px 1fr;
+      grid-template-columns: 440px minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
 
     @media (max-width: 1024px) {
       .workspace {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
     .panel {
+      width: 100%;
       background: var(--bg-card);
       border: 1px solid var(--border-ui);
       border-radius: 10px;
@@ -161,6 +167,7 @@
 
     .editor-with-gutter {
       display: flex;
+      width: 100%;
       height: 288px;
       border: 1px solid var(--border-ui);
       border-radius: 6px;
@@ -233,6 +240,7 @@
 
     textarea.score-input {
       flex: 1;
+      min-width: 0;
       height: 100%;
       resize: none;
       border: none;
@@ -288,6 +296,8 @@
     }
 
     .preview-column {
+      width: 100%;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -297,6 +307,7 @@
     .pager-bar {
       width: 100%;
       max-width: 794px;
+      margin: 0 auto;
       background: var(--bg-card);
       border: 1px solid var(--border-ui);
       border-radius: 10px;
@@ -352,12 +363,14 @@
     }
 
     .sheet-page {
-      width: 794px;
-      min-height: 1123px;
+      width: 100%;
+      max-width: 794px;
+      aspect-ratio: 794 / 1123;
+      margin: 0 auto;
       background: #ffffff;
       border: 1px solid #cfd8dc;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-      padding: 3cm 34px 36px;
+      padding: clamp(28px, 6vw, 3cm) clamp(14px, 4vw, 34px) clamp(20px, 4vw, 36px);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -369,7 +382,7 @@
 
     .song-title-header {
       text-align: center;
-      font-size: 22px;
+      font-size: clamp(16px, 2.8vw, 22px);
       font-weight: 700;
       letter-spacing: 2px;
       color: var(--accent);
@@ -383,8 +396,8 @@
 
     .grid-6x6 {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: clamp(4px, 1.5vw, 12px);
       align-items: center;
     }
 
@@ -393,20 +406,21 @@
       width: 100%;
       aspect-ratio: 5 / 3;
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      grid-template-rows: repeat(3, 1fr);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
       border: 1.2px solid var(--grid-line);
       background: #fff;
     }
 
     .cell-3x5 {
-      aspect-ratio: 1 / 1;
+      width: 100%;
+      height: 100%;
       border-right: 0.75px solid var(--grid-line);
       border-bottom: 0.75px solid var(--grid-line);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: clamp(9px, 1.5vw, 12px);
       font-weight: 700;
       line-height: 1;
       user-select: none;
@@ -427,7 +441,7 @@
 
     .page-footer {
       text-align: center;
-      font-size: 13px;
+      font-size: clamp(11px, 1.6vw, 13px);
       color: #555;
       margin-top: 14px;
       padding-top: 6px;
@@ -509,7 +523,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v6</h1>
+    <h1>光遇製譜 v7</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
