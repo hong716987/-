@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇製譜 v11</title>
+  <title>光遇製譜 v12</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -376,7 +376,7 @@
     }
 
     .sheet-page.has-song-title {
-      padding-top: 28px;
+      padding-top: 24px;
     }
 
     .sheet-page.is-hidden-page {
@@ -389,7 +389,7 @@
       font-weight: 700;
       letter-spacing: 2px;
       color: var(--accent);
-      margin-bottom: 14px;
+      margin-bottom: 0.8cm;
       line-height: 1.3;
     }
 
@@ -518,7 +518,7 @@
       }
       .sheet-page.has-song-title,
       .sheet-page.has-song-title.is-hidden-page {
-        padding-top: 28px;
+        padding-top: 24px;
       }
       .sheet-page:last-child {
         page-break-after: auto;
@@ -529,7 +529,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇製譜 v11</h1>
+    <h1>光遇製譜 v12</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll({ followActive: true })">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -1319,6 +1319,7 @@
       const boxH = cellSize * 3;
 
       const defaultTopMargin = Math.round((3 / 21) * canvasW);
+      const titleGapPx = Math.round((0.8 / 21) * canvasW);
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const pageCanvas = document.createElement("canvas");
@@ -1329,14 +1330,15 @@
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvasW, canvasH);
 
-        const topMargin = pageIdx === 0 && hasCustomTitle ? 68 : defaultTopMargin;
+        const titleY = 36;
+        const topMargin = pageIdx === 0 && hasCustomTitle ? titleY + 20 + titleGapPx : defaultTopMargin;
 
         if (pageIdx === 0 && title) {
           ctx.fillStyle = "#1c3b47";
           ctx.font = "bold 36px 'Microsoft JhengHei', 'PingFang TC', sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(title, canvasW / 2, 36);
+          ctx.fillText(title, canvasW / 2, titleY);
         }
 
         const start = pageIdx * PER_PAGE;
