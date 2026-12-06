@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>光遇通用 3×5 方格譜轉換器</title>
+  <title>光遇通用 3×5 方格譜轉換器（正方形格）</title>
   <style id="dynamic-styles">
     :root {
       --bg-app: #f4f6f9;
@@ -218,27 +218,30 @@
       font-weight: 700;
       letter-spacing: 2px;
       color: var(--accent);
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       min-height: 32px;
     }
 
     .grid-6x6 {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
-      grid-template-rows: repeat(6, 1fr);
       gap: 12px;
-      flex: 1;
+      align-items: center;
     }
 
+    /* 3列 x 5欄，每格為正方形 -> 整體寬高比為 5 / 3 */
     .measure-box {
+      width: 100%;
+      aspect-ratio: 5 / 3;
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       grid-template-rows: repeat(3, 1fr);
-      border: 1px solid var(--grid-line);
+      border: 1.2px solid var(--grid-line);
       background: #fff;
     }
 
     .cell-3x5 {
+      aspect-ratio: 1 / 1;
       border-right: 0.75px solid var(--grid-line);
       border-bottom: 0.75px solid var(--grid-line);
       display: flex;
@@ -267,7 +270,7 @@
       text-align: center;
       font-size: 13px;
       color: #555;
-      margin-top: 12px;
+      margin-top: 14px;
       padding-top: 6px;
     }
 
@@ -344,7 +347,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>光遇通用 3×5 方格譜轉換器（6×6 自動分頁）</h1>
+    <h1>光遇通用 3×5 方格譜轉換器（6×6 自動分頁・正方形格）</h1>
     <div class="toolbar-group">
       <button class="primary" onclick="renderAll()">更新預覽</button>
       <button class="pdf-btn" onclick="exportPagesAsPdf()">輸出 PDF 檔</button>
@@ -431,9 +434,6 @@
       redirectUrl: "https://github.com/hong716987/-/blob/main/README.md"
     };
 
-    /**
-     * 從單一行文字中擷取所有音符座標（同一行內皆視為同一個和弦群組，不換數字）
-     */
     function extractLineCoords(lineText) {
       const normalized = lineText
         .replace(/̇/g, ".")
@@ -460,13 +460,6 @@
       return coords;
     }
 
-    /**
-     * 轉換規則：
-     * - 每一行（由 Enter 分隔）代表一個和弦群組，同一個和弦群組內不換數字。
-     * - 第 1 個和弦群組使用 1（黑），每按一次 Enter 換下一行時數字推進（1→2→3→4）。
-     * - 若目前 3x5 方格內任一目標格位已被占用，或數字已超過 4，
-     *   則換到「下一個 3x5 方格」，並以 1（黑）放入此和弦群組。
-     */
     function parseScoreToGrids(rawText) {
       const lines = rawText.split(/\r?\n/);
       const grids = [];
@@ -491,7 +484,6 @@
           currentGrid.set(cellKey, { step: currentStep });
         }
 
-        // 同一行內不換數字；遇到 Enter 換行才推進到下一個數字
         currentStep += 1;
       }
 
@@ -580,9 +572,19 @@
       const perPage = 36;
       const totalPages = Math.max(1, Math.ceil(grids.length / perPage));
 
+      // A4 比例高解析度畫布
       const canvasW = 1240;
       const canvasH = 1754;
       const jpegPages = [];
+
+      const sideMargin = 64;
+      const gap = 18;
+      const gridW = canvasW - sideMargin * 2;
+
+      // 每個 3x5 方格寬度固定，高度為寬度的 3/5，讓 5x3 共 15 格嚴格為正方形
+      const boxW = (gridW - gap * 5) / 6;
+      const cellSize = boxW / 5;
+      const boxH = cellSize * 3;
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
         const pageCanvas = document.createElement("canvas");
@@ -598,18 +600,11 @@
           ctx.font = "bold 40px 'Microsoft JhengHei', 'PingFang TC', sans-serif";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(title, canvasW / 2, 54);
+          ctx.fillText(title, canvasW / 2, 68);
         }
 
-        const topMargin = 104;
-        const bottomMargin = 82;
-        const sideMargin = 54;
-        const gap = 18;
-
-        const gridW = canvasW - sideMargin * 2;
-        const gridH = canvasH - topMargin - bottomMargin;
-        const boxW = (gridW - gap * 5) / 6;
-        const boxH = (gridH - gap * 5) / 6;
+        const totalGridH = boxH * 6 + gap * 5;
+        const topMargin = Math.max(115, (canvasH - totalGridH) / 2);
 
         const start = pageIdx * perPage;
         const pageItems = grids.slice(start, start + perPage);
@@ -619,9 +614,6 @@
           const cGrid = i % 6;
           const x0 = sideMargin + cGrid * (boxW + gap);
           const y0 = topMargin + rGrid * (boxH + gap);
-
-          const cellW = boxW / 5;
-          const cellH = boxH / 3;
           const gridMap = i < pageItems.length ? pageItems[i] : new Map();
 
           ctx.font = "bold 20px Arial, sans-serif";
@@ -635,8 +627,8 @@
                 ctx.fillStyle = STEP_HEX[entry.step] || "#111111";
                 ctx.fillText(
                   String(entry.step),
-                  x0 + (c + 0.5) * cellW,
-                  y0 + (r + 0.5) * cellH + 1
+                  x0 + (c + 0.5) * cellSize,
+                  y0 + (r + 0.5) * cellSize + 1
                 );
               }
             }
@@ -649,14 +641,14 @@
           ctx.lineWidth = 1.1;
           for (let c = 1; c < 5; c++) {
             ctx.beginPath();
-            ctx.moveTo(x0 + c * cellW, y0);
-            ctx.lineTo(x0 + c * cellW, y0 + boxH);
+            ctx.moveTo(x0 + c * cellSize, y0);
+            ctx.lineTo(x0 + c * cellSize, y0 + boxH);
             ctx.stroke();
           }
           for (let r = 1; r < 3; r++) {
             ctx.beginPath();
-            ctx.moveTo(x0, y0 + r * cellH);
-            ctx.lineTo(x0 + boxW, y0 + r * cellH);
+            ctx.moveTo(x0, y0 + r * cellSize);
+            ctx.lineTo(x0 + boxW, y0 + r * cellSize);
             ctx.stroke();
           }
         }
@@ -665,7 +657,7 @@
         ctx.font = "22px Arial, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`- ${pageIdx + 1} / ${totalPages} -`, canvasW / 2, canvasH - 36);
+        ctx.fillText(`- ${pageIdx + 1} / ${totalPages} -`, canvasW / 2, canvasH - 42);
 
         const dataUrl = pageCanvas.toDataURL("image/jpeg", 0.92);
         const base64 = dataUrl.split(",")[1];
